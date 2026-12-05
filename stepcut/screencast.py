@@ -30,10 +30,10 @@ def free_port() -> int:
 
 class ScreencastRecorder:
     def __init__(self, port: int, target_id: str, out_dir: Path, quality: int = 92,
-                 size: tuple[int, int] = (1920, 1080), fps: int = 30):
+                 size: tuple[int, int] = (1920, 1080), fps: int = 30, bg: str = "0x0d1117"):
         self.port, self.target_id = port, target_id
         self.dir = Path(out_dir)
-        self.quality, self.size, self.fps = quality, size, fps
+        self.quality, self.size, self.fps, self.bg = quality, tuple(size), fps, bg
         self.frames: list[tuple[float, str]] = []   # (recording time s, file)
         self.frame_size: tuple[int, int] | None = None
         self._ws = None
@@ -68,29 +68,55 @@ class ScreencastRecorder:
 
     def start(self) -> None:
         self.dir.mkdir(parents=True, exist_ok=True)
-        self._ws = websocket.create_connection(self._ws_url(), timeout=5, suppress_origin=True,
-                                               enable_multithread=True)
-        self._send(1, "Page.enable")
         self.t0 = time.monotonic()
         self.t0_epoch = time.time()
+        self._attach(self.target_id, self.size)
+
+    def _attach(self, target_id: str, max_size: tuple[int, int]) -> None:
+        self.target_id = target_id
+        self._ws = websocket.create_connection(self._ws_url(), timeout=5, suppress_origin=True,
+                                               enable_multithread=True)
+        self._stop = threading.Event()
+        ws, stop = self._ws, self._stop
+        self._send(1, "Page.enable")
         self._send(2, "Page.startScreencast", format="jpeg", quality=self.quality,
-                   maxWidth=self.size[0], maxHeight=self.size[1], everyNthFrame=1)
-        self._thread = threading.Thread(target=self._loop, daemon=True)
+                   maxWidth=int(max_size[0]), maxHeight=int(max_size[1]), everyNthFrame=1)
+        self._thread = threading.Thread(target=self._loop, args=(ws, stop), daemon=True)
         self._thread.start()
+
+    def _detach(self) -> None:
+        try:
+            self._send(9, "Page.stopScreencast")
+        except Exception:  # noqa: BLE001
+            pass
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=3)
+        try:
+            self._ws.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def switch(self, target_id: str, max_size: tuple[int, int]) -> None:
+        """Follow another page (e.g. the phone view). Smaller frames are centred on the canvas."""
+        if target_id == self.target_id:
+            return
+        self._detach()
+        self._attach(target_id, max_size)
 
     def _send(self, mid: int, method: str, **params) -> None:
         self._ws.send(json.dumps({"id": mid, "method": method, "params": params}))
 
-    def _loop(self) -> None:
+    def _loop(self, ws, stop) -> None:
         mid = 100
-        self._ws.settimeout(0.5)
-        while not self._stop.is_set():
+        ws.settimeout(0.5)
+        while not stop.is_set():
             try:
-                msg = json.loads(self._ws.recv())
+                msg = json.loads(ws.recv())
             except websocket.WebSocketTimeoutException:
                 continue
             except Exception as exc:  # noqa: BLE001
-                if not self._stop.is_set():
+                if not stop.is_set():
                     self.error = f"{type(exc).__name__}: {exc}"
                 return
             if msg.get("method") != "Page.screencastFrame":
@@ -98,8 +124,11 @@ class ScreencastRecorder:
             p = msg["params"]
             mid += 1
             try:
-                self._send(mid, "Page.screencastFrameAck", sessionId=p["sessionId"])
+                ws.send(json.dumps({"id": mid, "method": "Page.screencastFrameAck",
+                                    "params": {"sessionId": p["sessionId"]}}))
             except Exception:  # noqa: BLE001
+                return
+            if stop.is_set():
                 return
             meta = p.get("metadata", {})
             ts = meta.get("timestamp") or time.time()
@@ -120,28 +149,17 @@ class ScreencastRecorder:
 
     def stop(self, out: Path, log=print) -> str | None:
         self.t_stop = self.now()
-        try:
-            self._send(9, "Page.stopScreencast")
-        except Exception:  # noqa: BLE001
-            pass
-        time.sleep(0.3)
-        self._stop.set()
-        if self._thread:
-            self._thread.join(timeout=3)
-        try:
-            self._ws.close()
-        except Exception:  # noqa: BLE001
-            pass
+        self._detach()
         if not self.frames:
             self.error = self.error or "screencast: no frames received"
             return None
         (out.parent / "screencast_frames.json").write_text(
             json.dumps({"t_stop": round(self.t_stop, 4), "t": [round(t, 4) for t, _ in self.frames]}), encoding="utf-8")
-        return encode(self.frames, self.t_stop, out, self.size, self.fps, log)
+        return encode(self.frames, self.t_stop, out, self.size, self.fps, log, self.bg)
 
 
 def encode(frames: list[tuple[float, str]], t_end: float, out: Path, size: tuple[int, int], fps: int,
-           log=print) -> str:
+           log=print, bg: str = "black") -> str:
     """Variable-rate frames -> constant-fps H.264 whose t=0 is the recording clock's 0."""
     import imageio_ffmpeg
     frames = sorted(frames)
@@ -155,8 +173,9 @@ def encode(frames: list[tuple[float, str]], t_end: float, out: Path, size: tuple
     lines.append(f"file '{Path(frames[-1][1]).as_posix()}'")  # concat demuxer needs the last file twice
     lst.write_text("\n".join(lines) + "\n", encoding="utf-8")
     w, h = size
-    vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,"
-          f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,fps={fps},format=yuv420p")
+    # Frames are never scaled up: a smaller view (the phone) is centred on the canvas colour.
+    vf = (f"scale=w='min(iw,{w})':h='min(ih,{h})':force_original_aspect_ratio=decrease:flags=lanczos,"
+          f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={bg},fps={fps},format=yuv420p")
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error",
            "-f", "concat", "-safe", "0", "-i", str(lst), "-vf", vf, "-t", f"{t_end:.3f}",
            "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-movflags", "+faststart", str(out)]

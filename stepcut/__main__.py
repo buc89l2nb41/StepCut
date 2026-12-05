@@ -4,6 +4,7 @@
   python -m stepcut render runs/<project>/<stamp> [--final]
   python -m stepcut check  runs/<project>/<stamp>
   python -m stepcut frames runs/<project>/<stamp> --step open-punch-result [--source]
+  python -m stepcut poster runs/<project>/<stamp> --at 12.5   still from the rendered video
   python -m stepcut export-resolve runs/<project>/<stamp>
   python -m stepcut approve demos/spritegen [--allow-paid]   human gate before recording
   python -m stepcut mcp                                        MCP server (stdio)
@@ -73,6 +74,12 @@ def cmd_frames(args) -> int:
     return 0
 
 
+def cmd_poster(args) -> int:
+    from .render import poster
+    _print({"poster": poster(Path(args.run_dir), args.at)})
+    return 0
+
+
 def cmd_export_resolve(args) -> int:
     from .edit import export_resolve
     _print(export_resolve(Path(args.run_dir)))
@@ -135,7 +142,7 @@ def main() -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("scenario", help="demos/<project> folder or a scenario.yaml")
-    r.add_argument("--recorder", choices=["screen", "screencast", "playwright"], default="screen",
+    r.add_argument("--recorder", choices=["screen", "screencast", "window", "playwright"], default="screen",
                    help="screen = ffmpeg screen capture, screencast = browser frames (can run --hidden)")
     r.add_argument("--fps", type=int, default=None, help="built-in recorders: frames per second (default 30)")
     r.add_argument("--hidden", action="store_true", help="screencast only: record in a hidden browser")
@@ -155,6 +162,10 @@ def main() -> int:
     f.add_argument("--at", type=float, nargs="*")
     f.add_argument("--source", action="store_true", help="frames from the raw recording")
     f.set_defaults(fn=cmd_frames)
+    po = sub.add_parser("poster", help="still from the rendered video -> out/poster.jpg")
+    po.add_argument("run_dir")
+    po.add_argument("--at", type=float, required=True, help="seconds into the rendered video")
+    po.set_defaults(fn=cmd_poster)
     a = sub.add_parser("approve", help="human approval of a scenario before recording")
     a.add_argument("project", help="demos/<project>")
     a.add_argument("--allow-paid", action="store_true")

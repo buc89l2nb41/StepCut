@@ -4,8 +4,13 @@ zoom windows, cards), plus SRT / FCPXML exports.
 log.json and events.jsonl are never changed. All edit decisions live in edit.yaml:
 
   global: {wait, speed, keep, auto_wait, min_wait, min_caption, zoom: {...}, intro: {...},
-           outro: {...}, subtitles: {...}}
-  steps:  {<step id>: {caption, caption_at, drop, trim_head, trim_tail, speed, zoom}}
+           outro: {...}, subtitles: {...}, style, mosaic: [...], crf, poster_at}
+  steps:  {<step id>: {caption, caption_at, drop, trim_head, trim_tail, speed, zoom,
+                       wait, wait_speed, keep}}
+
+A scenario step may carry `edit: {...}`; it becomes that step's starting override here.
+`mosaic: [{box: [x, y, w, h], steps: [ids]}]` pixelates a box of the recorded picture
+(pixels, before zoom) during those steps, or the whole video without `steps`.
 """
 from __future__ import annotations
 
@@ -60,6 +65,8 @@ def default_edit(run_dir: Path) -> dict:
     """Initial edit.yaml: scenario `edit:` defaults + titles from brief.yaml."""
     cfg = yaml.safe_load((run_dir / "scenario.yaml").read_text(encoding="utf-8"))
     g = {k: v for k, v in (cfg.get("edit") or {}).items() if k not in ("lead_in",)}
+    if cfg.get("mosaic"):
+        g.setdefault("mosaic", cfg["mosaic"])
     brief_p = run_dir / "brief.yaml"
     brief = yaml.safe_load(brief_p.read_text(encoding="utf-8")) if brief_p.exists() else {}
     title = brief.get("title") or cfg["project"]
@@ -68,7 +75,8 @@ def default_edit(run_dir: Path) -> dict:
                                       if k not in g["intro"]})
     g.setdefault("outro", {}).update({k: v for k, v in {"title": title, "lines": brief.get("links", [])}.items()
                                       if k not in g["outro"]})
-    return {"global": g, "steps": {}}
+    steps = {st["id"]: dict(st["edit"]) for st in cfg.get("steps", []) if st.get("id") and st.get("edit")}
+    return {"global": g, "steps": steps}
 
 
 def load_edit(run_dir: Path) -> dict:
@@ -156,9 +164,16 @@ def plan(run: dict, info: dict) -> dict:
         if b <= a:
             continue
         if o.get("speed"):
-            add(a, b, float(o["speed"]), s["id"])
+            # cuts: [[from, to], ...] seconds from the step's start, left out of the video (a long step shown in parts)
+            cur = a
+            for c0, c1 in sorted(o.get("cuts") or []):
+                add(cur, min(b, s["t_start"] + float(c0)), float(o["speed"]), s["id"])
+                cur = max(cur, s["t_start"] + float(c1))
+            add(cur, b, float(o["speed"]), s["id"])
             continue
         act, chk = s["t_action_end"], s["t_checked"]
+        w_mode, w_speed = o.get("wait", g["wait"]), float(o.get("wait_speed", g["speed"]))
+        keep = float(o.get("keep", g["keep"]))
         waits = []
         if s["kind"] == "wait":
             waits.append((max(a, s["t_start"]), min(b, chk)))
@@ -171,13 +186,13 @@ def plan(run: dict, info: dict) -> dict:
             add(cur, wa, 1.0, s["id"])
             if wb - wa < float(g["min_wait"]):
                 add(wa, wb, 1.0, s["id"])
-            elif g["wait"] == "cut" and wb - wa > 2 * float(g["keep"]) + 0.2:
-                add(wa, wa + float(g["keep"]), 1.0, s["id"])
-                add(wb - float(g["keep"]), wb, 1.0, s["id"])
-            elif g["wait"] == "cut":
+            elif w_mode == "cut" and wb - wa > 2 * keep + 0.2:
+                add(wa, wa + keep, 1.0, s["id"])
+                add(wb - keep, wb, 1.0, s["id"])
+            elif w_mode == "cut":
                 add(wa, wb, 1.0, s["id"])
             else:
-                add(wa, wb, float(g["speed"]), s["id"])
+                add(wa, wb, w_speed, s["id"])
             cur = wb
         add(cur, b, 1.0, s["id"])
 
@@ -231,12 +246,19 @@ def plan(run: dict, info: dict) -> dict:
             if t is not None:
                 a = min(max(a, round(t * fps)), b - 1)
         cap_start[s["id"]] = a
-    starts = sorted(cap_start.values())
-    for s in steps:
-        if s["id"] not in step_out:
-            continue
+    def _text(s):
+        return (over.get(s["id"]) or {}).get("caption", s.get("caption", ""))
+    # only captioned steps end the caption before them; a step without one keeps it up
+    starts = sorted(cap_start[s["id"]] for s in steps if s["id"] in cap_start and _text(s))
+    shown_steps = [s for s in steps if s["id"] in step_out]
+    for i, s in enumerate(shown_steps):
         a, b = cap_start[s["id"]], step_out[s["id"]][1]
-        text = (over.get(s["id"]) or {}).get("caption", s.get("caption", ""))
+        text = _text(s)
+        if text:  # also cover the caption-less steps right after it
+            for t in shown_steps[i + 1:]:
+                if _text(t):
+                    break
+                b = step_out[t["id"]][1]
         markers.append({"frame": step_out[s["id"]][0], "name": s["id"], "note": text,
                         "color": "Blue" if s.get("ok", True) else "Red"})
         if text:
@@ -275,6 +297,36 @@ def plan(run: dict, info: dict) -> dict:
                 zb = (hi_cut - 0.5) / fps  # between the last frame of this shot and the first of the next
             zooms.append({"t": round(t, 3), "x": ev["px"][0] * sx, "y": ev["px"][1] * sy, "scale": scale,
                           "step": ev.get("step"), "a": za, "b": zb, "cut": held, "shot": lo_cut})
+    # focus: a step-long zoom on one place (driver event "focus"); click zooms inside it are dropped
+    focus_groups: list[dict] = []
+    for ev in run["events"]:
+        if ev.get("src") != "driver" or ev.get("type") != "focus" or not ev.get("px"):
+            continue
+        rng = step_out.get(ev.get("step"))
+        t = to_out(at(ev["t"]))
+        if not rng or t is None:
+            continue
+        za, zb = max(t, rng[0] / fps), rng[1] / fps
+        hi_cut = min([c for c in cuts if c > za * fps + 1e-6], default=None)
+        held = hi_cut is not None and zb >= (hi_cut - 0.5) / fps
+        if held:
+            zb = (hi_cut - 0.5) / fps
+        pt = {"t": round(za, 3), "x": ev["px"][0] * sx, "y": ev["px"][1] * sy}
+        focus_groups.append({"a": za, "b": zb, "scale": float(ev.get("scale", 1.5)), "points": [pt],
+                             "cut": held, "shot": None, "focus": True})
+    merged: list[dict] = []
+    for fg in focus_groups:  # focus steps close together pan from one point to the next (no out-and-in)
+        if merged and fg["a"] - merged[-1]["b"] < 2.0 and not merged[-1]["cut"]:
+            m = merged[-1]
+            m["b"], m["cut"], m["scale"] = fg["b"], fg["cut"], max(m["scale"], fg["scale"])
+            m["points"] += fg["points"]
+        else:
+            merged.append(fg)
+    focus_groups = merged
+    if focus_groups:
+        zooms = [z for z in zooms if not any(fg["a"] - zc["after"] < z["t"] < fg["b"] + zc["before"]
+                                             for fg in focus_groups)]
+
     # merge overlapping windows into groups (pan between points inside a group)
     groups: list[dict] = []
     for z in zooms:
@@ -287,8 +339,25 @@ def plan(run: dict, info: dict) -> dict:
         else:
             groups.append({"a": z["a"], "b": z["b"], "scale": z["scale"], "points": [z],
                            "cut": z["cut"], "shot": z["shot"]})
+    groups = sorted(groups + focus_groups, key=lambda gp: gp["a"])
+    for gp, nxt in zip(groups, groups[1:]):  # never two zooms at once
+        if gp["b"] > nxt["a"]:
+            gp["b"] = nxt["a"]
+    groups = [gp for gp in groups if gp["b"] - gp["a"] > 0.05]
     for gp in groups:
         gp["b"] = min(gp["b"], total / fps)
+
+    # mosaic boxes (output seconds of the main part)
+    mosaics = []
+    for m in g.get("mosaic") or []:
+        box = [round(v * (sx if i % 2 == 0 else sy)) for i, v in enumerate(m["box"])]
+        if m.get("steps"):
+            rngs = [step_out[sid] for sid in m["steps"] if sid in step_out]
+            spans = [(r[0] / fps, r[1] / fps) for r in rngs]
+        else:
+            spans = [(0.0, total / fps)]
+        for a_, b_ in spans:
+            mosaics.append({"box": box, "a": round(a_, 3), "b": round(b_, 3)})
 
     # feature coverage (output seconds)
     feats: dict[str, dict] = {}
@@ -311,7 +380,7 @@ def plan(run: dict, info: dict) -> dict:
     intro_s = float(intro["seconds"]) if intro else 0.0
     return {
         "global": g, "sync": sync, "offset_s": off,
-        "segments": segs, "markers": markers, "captions": captions, "zoom_groups": groups,
+        "segments": segs, "markers": markers, "captions": captions, "zoom_groups": groups, "mosaics": mosaics,
         "features": list(feats.values()), "step_out": step_out,
         "total_frames": total, "main_seconds": round(total / fps, 3),
         "intro": intro, "outro": outro, "intro_seconds": intro_s,

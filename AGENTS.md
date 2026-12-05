@@ -7,8 +7,8 @@ Do not click the screen, do not drive DaVinci Resolve or any editor, do not edit
 
 1. `list_projects`, then `get_project(project)`. Read `brief.yaml` (what must be shown) and the target repo's README (path in `brief.repo`).
 2. If there is no scenario, or it does not cover every `must_show` feature, draft one and save it with `write_scenario`.
-   - Steps: `goto`, `click`, `type`, `upload`, `scroll`, `select`, `hover`, `wait`, `pause`, `accept_dialogs`.
-   - Targets by role/label/text/CSS (`{role: button, name: 문장참고, exact: true}`, `{label: 동작 설명}`), never coordinates.
+   - Steps: `goto`, `click`, `type`, `upload`, `scroll`, `select`, `hover`, `wait`, `pause`, `accept_dialogs`, `drag`, `move`, `wheel`, `press`, `eval`, `slide`, `switch` (see README, "시나리오에 쓰는 것").
+   - Targets by role/label/text/CSS (`{role: button, name: 문장참고, exact: true}`, `{label: 동작 설명}`). Coordinates (`point`, `point_js`, `path_js`) only inside a canvas or 3D view that has no elements.
    - Every step ends with `expect` (visible / text / value / js / images_loaded) and a `hold` long enough to read the caption.
    - Tag steps with `feature: <brief id>`. Mark anything that costs money with `paid: true`.
    - Captions: plain polite Korean ending in ~합니다, one sentence, under ~11 characters per second of hold.

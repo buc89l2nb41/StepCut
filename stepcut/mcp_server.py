@@ -151,8 +151,8 @@ def write_scenario(project: str, scenario_yaml: str) -> dict:
         ids = [s.get("id") for s in data["steps"]]
         assert len(ids) == len(set(ids)), "step ids must be unique"
         for s in data["steps"]:
-            assert s.get("do") in {"goto", "click", "hover", "type", "select", "upload", "scroll", "wait",
-                                   "pause", "accept_dialogs"}, f"bad action in {s.get('id')}: {s.get('do')}"
+            from .web import ACTIONS
+            assert s.get("do") in ACTIONS, f"bad action in {s.get('id')}: {s.get('do')}"
     except Exception as exc:
         return _err(f"invalid scenario: {exc}")
     p = d / "scenario.yaml"

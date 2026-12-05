@@ -183,8 +183,10 @@ def carry_edits(new_run: Path, log=print) -> dict | None:
     fresh = default_edit(new_run)
     g = {**fresh["global"], **(old.get("global") or {})}
     kept = {k: v for k, v in (old.get("steps") or {}).items() if k in ids}
+    # the scenario's own per-step edits stay; earlier hand edits win where both set a key
+    steps = {k: {**(fresh["steps"].get(k) or {}), **(kept.get(k) or {})} for k in {*fresh["steps"], *kept}}
     skipped = sorted(k for k in (old.get("steps") or {}) if k not in ids)
-    data = {"global": g, "steps": kept, "carried_from": run_id(prev), "carry_skipped": skipped}
+    data = {"global": g, "steps": steps, "carried_from": run_id(prev), "carry_skipped": skipped}
     save_edit(new_run, data)
     with (new_run / "edit_history.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"at": time.time(), "op": "carry_edits", "from": run_id(prev),

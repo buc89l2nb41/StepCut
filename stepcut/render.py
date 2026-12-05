@@ -23,8 +23,32 @@ p{font-size:46px;margin:34px 0 0;color:#c9ccd3;line-height:1.45;max-width:1450px
 </style></head><body><div class="wrap">%s</div><div class="bar"></div></body></html>"""
 
 
-def render_card(kind: str, spec: dict, out: Path) -> Path:
+# style: band (portfolio): picture on top, one caption line in a dark band below, quiet cards.
+BAND_CARD_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:%(w)dpx;height:%(h)dpx;background:#0d1117;overflow:hidden;font-family:'Malgun Gothic',sans-serif}
+h1{position:absolute;left:10.5%%;top:39.5%%;margin:0;font-size:%(t)dpx;line-height:1;font-weight:700;color:#f0f0f0;transform:translateY(-12%%)}
+p{position:absolute;left:10.5%%;top:56.5%%;margin:0;font-size:%(s)dpx;line-height:1;color:#aab2be;transform:translateY(-12%%)}
+.bar{position:absolute;left:10.5%%;top:70%%;width:%(b)dpx;height:%(bh)dpx;background:#2f5bff}
+</style></head><body><h1>%(title)s</h1><p>%(sub)s</p><div class="bar"></div></body></html>"""
+
+
+def render_card(kind: str, spec: dict, out: Path, size: tuple[int, int] = (1920, 1080), style: str = "") -> Path:
     from playwright.sync_api import sync_playwright
+    if style == "band":
+        w, h = size
+        sub = spec.get("subtitle") or next(iter(spec.get("lines") or []), "")
+        page_html = BAND_CARD_HTML % {"w": w, "h": h, "t": round(h * .12), "s": round(h * .042), "b": round(h * .15),
+                                      "bh": max(4, round(h * .006)), "title": html.escape(spec.get("title", "")),
+                                      "sub": html.escape(sub)}
+        with sync_playwright() as pw:
+            from .web import browser_channel
+            b = pw.chromium.launch(**browser_channel(pw))
+            pg = b.new_page(viewport={"width": w, "height": h})
+            pg.set_content(page_html)
+            pg.wait_for_timeout(150)
+            pg.screenshot(path=str(out))
+            b.close()
+        return out
     parts = []
     if spec.get("kicker"):
         parts.append(f'<div class="kicker">{html.escape(spec["kicker"])}</div>')
@@ -70,6 +94,52 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     lines = [f"Dialogue: 0,{_ass_time(float(c['start'] * frame))},{_ass_time(float(c['end'] * frame))},Default,,0,0,0,,"
              + c["text"].replace("\n", "\\N") for c in captions]
     path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8-sig")
+
+
+def write_band_ass(captions: list[dict], frame: Fraction, sub: dict, w: int, pic_h: int, band: int, path: Path) -> None:
+    """Captions left-aligned in the band under the picture, each with a short accent bar."""
+    h = pic_h + band
+    size = int(sub.get("size", round(h * .038)))
+    head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {w}
+PlayResY: {h}
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Band,{sub.get('font', 'Malgun Gothic')},{size},&H00F8F3F0,&H00F8F3F0,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,4,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    mid = pic_h + band / 2
+    bar_h = max(8, band - 56)
+    lines = []
+    for c in captions:
+        a, b = _ass_time(float(c["start"] * frame)), _ass_time(float(c["end"] * frame))
+        lines.append(f"Dialogue: 0,{a},{b},Band,,0,0,0,,{{\\an4\\pos(68,{mid:.0f})}}" + c["text"].replace("\n", " "))
+        lines.append(f"Dialogue: 0,{a},{b},Band,,0,0,0,,{{\\an7\\pos(40,{mid - bar_h / 2:.0f})\\c&HFF5B2F&\\p1}}"
+                     f"m 0 0 l 6 0 6 {bar_h} 0 {bar_h}{{\\p0}}")
+    path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8-sig")
+
+
+def mosaic_graph(src: str, mosaics: list[dict], dst: str) -> list[str]:
+    """Pixelate boxes during their time spans: split, crop, shrink, blow up blocky, overlay."""
+    if not mosaics:
+        return [f"[{src}]null[{dst}]"]
+    g, cur = [], src
+    for i, m in enumerate(mosaics):
+        x, y, w, h = m["box"]
+        blk = max(8, round(min(w, h) / 10))
+        nxt = dst if i == len(mosaics) - 1 else f"mz{i}"
+        g.append(f"[{cur}]split=2[mb{i}][mc{i}]")
+        g.append(f"[mc{i}]crop={w}:{h}:{x}:{y},scale=max(1\\,iw/{blk}):max(1\\,ih/{blk}):flags=area,"
+                 f"scale={w}:{h}:flags=neighbor[mp{i}]")
+        g.append(f"[mb{i}][mp{i}]overlay={x}:{y}:enable='between(t,{_f(m['a'])},{_f(m['b'])})'[{nxt}]")
+        cur = nxt
+    return g
 
 
 def _f(v: float) -> str:
@@ -129,13 +199,22 @@ def render(run_dir: Path, quality: str = "preview", log=print) -> dict:
     for i, s in enumerate(pl["segments"]):
         graph.append(f"[0:v]trim=start_frame={s['src_in']}:end_frame={s['src_out']},setpts=(PTS-STARTPTS)/{s['speed']}[s{i}]")
         labels.append(f"[s{i}]")
-    main = f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,fps={fps_s},format=yuv420p"
+    graph.append(f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,fps={fps_s},format=yuv420p[cat]")
+    graph += mosaic_graph("cat", pl.get("mosaics") or [], "mos")
+    main = "[mos]null"
     zx = zoom_exprs(pl["zoom_groups"], w, h)
     if zx:
         z, x, y = zx
         main += f",zoompan=z='{z}':x='{x}':y='{y}':d=1:s={w}x{h}:fps={fps_s}"
+    style = g.get("style", "")
+    band = int(g["subtitles"].get("band", round(w * 88 / 1920))) if style == "band" else 0
+    if band:
+        main += f",pad={w}:{h + band}:0:0:color=0x0d1117"
     if g["subtitles"].get("burn", True) and pl["captions"]:
-        write_ass(pl["captions"], fr, g["subtitles"], w, h, out_dir / "main.ass")
+        if band:
+            write_band_ass(pl["captions"], fr, g["subtitles"], w, h, band, out_dir / "main.ass")
+        else:
+            write_ass(pl["captions"], fr, g["subtitles"], w, h, out_dir / "main.ass")
         main += ",ass=out/main.ass"
     main_s = pl["main_seconds"]
     main += f",fade=t=in:st=0:d=0.3,fade=t=out:st={_f(max(0, main_s - 0.3))}:d=0.3,setsar=1[main]"
@@ -146,19 +225,23 @@ def render(run_dir: Path, quality: str = "preview", log=print) -> dict:
         spec = pl[kind]
         if not spec:
             continue
-        png = render_card(kind, spec, out_dir / f"{kind}.png")
+        png = render_card(kind, spec, out_dir / f"{kind}.png", (w, h + band), style)
         sec = float(spec["seconds"])
         inputs += ["-loop", "1", "-framerate", fps_s, "-t", _f(sec), "-i", str(png)]
         fade = f"fade=t=out:st={_f(sec - 0.35)}:d=0.35" if kind == "intro" else "fade=t=in:st=0:d=0.35"
-        graph.append(f"[{n}:v]scale={w}:{h},fps={fps_s},format=yuv420p,{fade},setsar=1[{kind}]")
+        if style == "band":  # fade in and out of black on both cards
+            fade = f"fade=t=in:st=0:d=0.3,fade=t=out:st={_f(sec - 0.33)}:d=0.33"
+        graph.append(f"[{n}:v]scale={w}:{h + band},fps={fps_s},format=yuv420p,{fade},setsar=1[{kind}]")
         order.append(kind)
         n += 1
     seq = (["intro"] if "intro" in order else []) + ["main"] + (["outro"] if "outro" in order else [])
     graph.append("".join(f"[{k}]" for k in seq) + f"concat=n={len(seq)}:v=1:a=0[out]")
     name = "final.mp4" if quality == "final" else "preview.mp4"
-    enc = ["-preset", "slow", "-crf", "16"] if quality == "final" else ["-preset", "veryfast", "-crf", "23"]
+    enc = (["-preset", "slow", "-crf", str(g.get("crf", 16))] if quality == "final"
+           else ["-preset", "veryfast", "-crf", "23"])
     cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", ";".join(graph),
-           "-map", "[out]", "-c:v", "libx264", *enc, "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+           "-map", "[out]", "-c:v", "libx264", *enc, "-pix_fmt", "yuv420p",
+           "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart",
            f"out/{name}"]
     (out_dir / "ffmpeg_cmd.json").write_text(json.dumps(cmd, ensure_ascii=False, indent=1), encoding="utf-8")
     res = subprocess.run(cmd, cwd=d, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -170,8 +253,22 @@ def render(run_dir: Path, quality: str = "preview", log=print) -> dict:
               "seconds": round(probe(out_dir / name)["duration"], 2), "planned_seconds": pl["final_seconds"],
               "render_s": round(time.monotonic() - t0, 1), "zoom_groups": len(pl["zoom_groups"]),
               "captions": len(pl["captions"]), "sync": pl["sync"]}
+    if quality == "final":
+        at_s = g.get("poster_at")
+        at_s = float(at_s) if at_s is not None else pl["intro_seconds"] + pl["main_seconds"] * 0.4
+        result["poster"] = poster(d, at_s)
     log(f"render {quality}: {result['seconds']}s in {result['render_s']}s -> {result['video']}")
     return result
+
+
+def poster(run_dir: Path, at: float, video: Path | None = None) -> str:
+    """Still from the rendered video (final video time) -> out/poster.jpg."""
+    out_dir = Path(run_dir) / "out"
+    video = video or next(p for p in (out_dir / "final.mp4", out_dir / "preview.mp4") if p.exists())
+    p = out_dir / "poster.jpg"
+    subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{max(0, at):.3f}", "-i", str(video),
+                    "-frames:v", "1", "-q:v", "3", str(p)], check=True)
+    return str(p)
 
 
 def check(run_dir: Path, video: Path | None = None) -> dict:

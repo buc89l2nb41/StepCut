@@ -128,6 +128,20 @@ copy .env.example .env   # CURSOR_API_KEY 채우기 (git에 들어가지 않음)
 
 OBS를 뺀 뒤 자체 화면 녹화로 같은 시나리오를 찍은 결과(2026-11-27): 15단계 모두 통과, 30fps는 1,657프레임 / 60fps는 3,317프레임에 빠진 프레임 0, 녹화 시작 지연 약 0.45~0.77초는 싱크 표시로 보정, 시작·끝 차이 67~83ms는 선형 보정.
 
+## 시나리오에 쓰는 것
+
+- **화면 크기를 고정해 찍기** (`window: {mode: page, width, height, scale}`): 페이지를 CSS 크기(예: 1440x744)로 열고 `scale`배 화소로 찍습니다. 1440x744 × 4/3 = 1920x992이고, 아래에 자막 띠 88px를 붙이면 1920x1080이 됩니다. `screencast` 녹화에서만 됩니다.
+- **휴대폰 화면** (`phone: {device: "Pixel 7", url}`): 같은 브라우저에 휴대폰 보기를 하나 더 엽니다. `do: switch, to: phone|main`으로 오가고, 휴대폰에서는 터치로 누르며 둥근 점이 손가락 자리를 보여 줍니다.
+- **동작**: `goto` `click` `hover` `type`(`enter`) `select`(`value`/`index`) `upload` `scroll`(`block`) `wait` `pause` `accept_dialogs`에 더해
+  - `drag` (대상 안의 `from`/`to`/`path`, 상자 비율 `[fx, fy]` 또는 가운데에서 `{dx, dy}` px), `move`, `wheel`(`dy`, `times`), `press`(`key`, `times`), `keys`(누르고 있기: `seq: [{key, hold}, {keys: [d, j], hold}, {down: w}, {up: w}, {wait}]`, `repeat`), `eval`(`js`), `slide`(range 입력을 0~1 값으로, 끌기를 놓치는 화면은 `click: true`), `switch`
+  - 3D 화면처럼 요소가 없는 곳: `point: [x, y]`, `point_js: "() => [x, y]"`, `path_js`(끌기). 값은 CSS px입니다.
+  - 대상에 `frame: <iframe 주소 일부>`를 붙이면 그 iframe 안에서 찾습니다.
+- **확대** (`focus: {scale, target | point, at}`): 그 단계가 끝날 때까지 한곳을 확대합니다. 2초 안에 이어지는 확대는 빠졌다 들어가지 않고 옮겨 갑니다.
+- **편집** (`edit:`): `style: band`(포트폴리오용 자막 띠와 카드), 단계마다 `edit: {zoom, wait, wait_speed, keep}`, `mosaic: [{box: [x, y, w, h], steps: [...]}]`(찍힌 화소 기준, IP나 폴더 경로 가리기), `crf`, `poster_at`.
+- **포스터**: `final` 렌더가 `out/poster.jpg`를 만들고, 다른 장면은 `python -m stepcut poster runs\<프로젝트>\<시각> --at 초`로 다시 고릅니다.
+- 게임 영상: `cursor: false`(그려 넣는 커서 숨김), `edit: {style: plain, intro: {enabled: false}, outro: {enabled: false}}`로 자막·카드 없이 만듭니다.
+- `screencast`의 JPEG 품질은 `record: {jpeg_quality}`입니다. 높을수록 Chrome이 프레임을 덜 보냅니다 (MakerHub 화면에서 92는 약 13fps, 80은 약 23fps). 고정 크기 모드의 기본값은 80입니다.
+
 ## 한계
 
 - 지금은 웹 프로젝트(Playwright)만 됩니다. Godot, Unreal 프로젝트는 드라이버를 따로 만들어야 합니다.

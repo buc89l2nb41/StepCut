@@ -72,6 +72,8 @@ def run_take(cfg: dict, take_dir: Path, recorder: str, allow_paid: bool, log) ->
     skipped = [s["id"] for s in cfg["steps"] if s.get("paid") and not allow_paid]
     video_dir = take_dir / "pw-video" if recorder == "playwright" else None
     sc_rec = None
+    desk_rec = None
+    desk_off = 0.0
     port = None
     if recorder == "screencast":
         from .screencast import free_port
@@ -84,9 +86,35 @@ def run_take(cfg: dict, take_dir: Path, recorder: str, allow_paid: bool, log) ->
         if recorder == "screencast":
             from .screencast import ScreencastRecorder
             rc = cfg.get("record", {})
-            sc_rec = ScreencastRecorder(port, driver.target_id(), take_dir / "frames",
-                                        quality=int(rc.get("jpeg_quality", 92)), fps=int(rc.get("fps", 30)))
-            time.sleep(0.3)
+            sc_rec = ScreencastRecorder(port, driver.target_id("main"), take_dir / "frames",
+                                        quality=int(rc.get("jpeg_quality", 80 if driver.page_mode else 92)), fps=int(rc.get("fps", 30)),
+                                        size=driver.canvas(), bg=rc.get("background", "0x0d1117"))
+            driver.wait(0.3)
+            dk = cfg.get("desktop")
+            if dk:  # the real screen, recorded alongside and put beside the phone afterwards
+                from .screengrab import ScreenRecorder
+                desk_rec = ScreenRecorder(take_dir / "desktop.mp4", fps=int(rc.get("fps", 30)),
+                                          monitor=int(dk.get("monitor", 0)), draw_mouse=bool(dk.get("pointer", True)))
+                desk_rec.start()
+            sc_rec.start()
+            if desk_rec:
+                # desktop.mp4 second of recording time 0. ffmpeg reports its first frame late (encoder
+                # start-up), so the picture runs behind the clock; `shift` (s, measured once per machine by
+                # comparing one change on both sides) moves it back into step.
+                desk_off = sc_rec.t0 - desk_rec.t0 + float(dk.get("shift", 0.0))
+            driver.on_switch = lambda v: sc_rec.switch(driver.target_id(v), driver.screencast_size(v))
+            clock = sc_rec
+        elif recorder == "window":
+            from .screengrab import WindowRecorder, find_window
+            rc = cfg.get("record", {})
+            token = f"__sc_rec_{int(time.time() * 1000)}"
+            page = driver.views["main"]
+            title = page.title()
+            page.evaluate("t => { document.title = t; }", token)
+            hwnd = find_window(token)
+            page.evaluate("t => { document.title = t; }", title)
+            sc_rec = WindowRecorder(take_dir / "window.mp4", hwnd, driver.canvas(), fps=int(rc.get("fps", 30)))
+            driver.wait(float(rc.get("settle", 0.5)))
             sc_rec.start()
             clock = sc_rec
         elif recorder == "screen":
@@ -103,9 +131,9 @@ def run_take(cfg: dict, take_dir: Path, recorder: str, allow_paid: bool, log) ->
         driver.events = events
         events.emit("rec", "record-start", t=0.0, recorder=recorder)
         lead = float(cfg.get("edit", {}).get("lead_in", 0.6))
-        time.sleep(0.15)
+        driver.wait(0.15)
         result["sync_start"] = driver.sync_marker("start")
-        time.sleep(max(0.0, lead - 0.25))
+        driver.wait(max(0.0, lead - 0.25))
         for step in steps:
             events.step = step["id"]
             rec = {"id": step["id"], "do": step["do"], "kind": step["kind"],
@@ -120,9 +148,7 @@ def run_take(cfg: dict, take_dir: Path, recorder: str, allow_paid: bool, log) ->
                 driver.check(step.get("expect"), timeout=float(step.get("timeout", 10)))
                 rec["t_checked"] = round(clock.now(), 3)
                 events.emit("step", "check-ok", t=rec["t_checked"])
-                hold = float(step.get("hold", 0))
-                if hold:
-                    time.sleep(hold)
+                driver.wait(float(step.get("hold", 0)))
                 rec["t_end"] = round(clock.now(), 3)
                 rec["ok"] = True
                 driver.drain_page_events()
@@ -146,9 +172,11 @@ def run_take(cfg: dict, take_dir: Path, recorder: str, allow_paid: bool, log) ->
             result["ok"] = True
         events.step = None
         tail = float(cfg.get("edit", {}).get("tail", 1.0))
-        time.sleep(max(0.0, tail - 0.4))
+        if driver.view != "main":  # the end marker is drawn on the main page
+            driver.do({"do": "switch", "to": "main"})
+        driver.wait(max(0.0, tail - 0.4))
         result["sync_end"] = driver.sync_marker("end")
-        time.sleep(0.3)
+        driver.wait(0.3)
         driver.drain_page_events()
         result["t_last"] = round(clock.now(), 3)
         if sc_rec:
@@ -161,12 +189,20 @@ def run_take(cfg: dict, take_dir: Path, recorder: str, allow_paid: bool, log) ->
         if sc_rec:
             try:
                 result["video"] = sc_rec.stop(take_dir / f"{recorder}.mp4", log=log)
-                result["capture_size"] = [1920, 1080] if recorder == "screen" else list(sc_rec.size)
+                result["capture_size"] = [1920, 1080] if recorder == "screen" else list(driver.canvas())
                 result[recorder] = sc_rec.stats()
                 if sc_rec.error:
                     result.setdefault("error", sc_rec.error)
             except Exception as exc:  # noqa: BLE001
                 result.setdefault("error", f"screencast encode failed: {exc}")
+        if desk_rec:
+            try:
+                desk = desk_rec.stop(log=log)
+                if desk and result.get("video"):
+                    result["video"] = beside(result["video"], desk, desk_off, sc_rec.t_stop, driver, log)
+                    result["desktop"] = {**desk_rec.stats(), "offset_s": round(desk_off, 3)}
+            except Exception as exc:  # noqa: BLE001
+                result.setdefault("error", f"desktop compose failed: {exc}")
         if driver.events:
             driver.events.save(take_dir / "events.jsonl")
         pw_video = driver.close()
@@ -176,6 +212,33 @@ def run_take(cfg: dict, take_dir: Path, recorder: str, allow_paid: bool, log) ->
     return result
 
 
+def beside(phone_mp4: str, desk_mp4: str, offset: float, t_end: float, driver: WebDriver, log) -> str:
+    """Phone screencast (phone centred on the canvas) + real screen -> phone left, screen right."""
+    import imageio_ffmpeg
+    from .web import phone_layout
+    cw, ch = driver.canvas()
+    css = driver.view_css("phone")
+    mid = phone_layout((cw, ch), css)                 # where the encoder centred the phone frames
+    lay = phone_layout((cw, ch), css, beside=True)
+    fw, fh = lay["max_w"], lay["max_h"]
+    src = Path(phone_mp4)
+    raw = src.with_name(src.stem + "_phone" + src.suffix)
+    src.replace(raw)
+    bg = (driver.cfg.get("record") or {}).get("background", "0x0d1117")
+    graph = (f"color=c={bg}:s={cw}x{ch}:r=30[bg];"
+             f"[0:v]crop={fw}:{fh}:{round(mid['ox'])}:{mid['oy']}[ph];"
+             f"[1:v]scale={lay['desk_w']}:{lay['desk_h']}:flags=lanczos,setpts=PTS-STARTPTS[dk];"
+             f"[bg][ph]overlay={round(lay['ox'])}:{lay['oy']}:shortest=0[a];"
+             f"[a][dk]overlay={lay['desk_x']}:{lay['desk_y']}:eof_action=repeat,format=yuv420p[v]")
+    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error",
+           "-i", str(raw), "-ss", f"{max(offset, 0):.3f}", "-i", desk_mp4,
+           "-filter_complex", graph, "-map", "[v]", "-t", f"{t_end:.3f}",
+           "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-movflags", "+faststart", str(src)]
+    subprocess.run(cmd, check=True)
+    log(f"  desktop: placed beside the phone (screen starts {offset:+.3f}s) -> {src.name}")
+    return str(src)
+
+
 def run(scenario_path: Path, recorder: str = "screen", allow_paid: bool = False,
         retries: int | None = None, log=print, headless: bool = False, fps: int | None = None) -> Path:
     if scenario_path.is_dir():
@@ -183,11 +246,17 @@ def run(scenario_path: Path, recorder: str = "screen", allow_paid: bool = False,
     cfg = load_scenario(scenario_path)
     if fps:
         cfg.setdefault("record", {})["fps"] = int(fps)
-    if recorder not in ("screen", "screencast", "playwright"):
-        raise ValueError(f"unknown recorder '{recorder}' (screen, screencast or playwright)")
+    if recorder not in ("screen", "screencast", "playwright", "window"):
+        raise ValueError(f"unknown recorder '{recorder}' (screen, screencast, window or playwright)")
+    if (cfg.get("window") or {}).get("mode") == "page" and recorder == "screen":
+        raise ValueError("window.mode: page records with the screencast or window recorder")
+    if recorder == "window" and (cfg.get("window") or {}).get("mode") != "page":
+        raise ValueError("the window recorder needs window.mode: page")
+    if recorder == "window" and (cfg.get("phone") or cfg.get("desktop")):
+        raise ValueError("the window recorder does not follow a phone view yet (use screencast)")
     if headless:
-        if recorder == "screen":
-            raise ValueError("screen recording needs a visible window (use screencast for hidden runs)")
+        if recorder in ("screen", "window"):
+            raise ValueError(f"{recorder} recording needs a visible window (use screencast for hidden runs)")
         cfg["_headless"] = True
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     from .core import slug
