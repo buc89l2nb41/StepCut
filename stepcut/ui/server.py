@@ -57,11 +57,13 @@ def projects():
             sg = stage(d)
             step = {"n": sg["current_n"], "title": next(s["title"] for s in sg["steps"] if s["key"] == sg["current"]),
                     "all_done": all(s["done"] for s in sg["steps"])}
+            shot = (sg["run"] or {}).get("run") or sg["dry"].get("run")  # newest picture of the app, for the cards
         except Exception:  # noqa: BLE001
-            step = None
+            step, shot = None, None
         out.append({"project": d.name, "title": b.get("title", d.name), "repo": b.get("repo"),
                     "has_scenario": (d / "scenario.yaml").exists(), **approval_state(d),
-                    "runs": len(runs), "step": step})
+                    "runs": len(runs), "step": step, "tagline": b.get("tagline", ""),
+                    "shot_run": shot if shot and (RUNS / shot / "log.json").exists() else None})
     return {"projects": out, "recording": core._record_lock.locked()}
 
 
@@ -248,6 +250,36 @@ def media(run: str, name: str):
     if d.resolve() not in p.parents or not p.is_file():
         raise HTTPException(404)
     return FileResponse(p)
+
+
+@app.get("/api/runs/{run:path}/thumb/{step}")
+def thumb(run: str, step: str):
+    """A small still of one step (its last moment, where the result shows), cached in thumbs/.
+    step "_poster" picks a step from the middle of the video."""
+    d = run_dir(run)
+    log = json.loads((d / "log.json").read_text(encoding="utf-8"))
+    steps = [s for s in log.get("steps", []) if s.get("ok", True) and s.get("t_end") is not None]
+    if step == "_poster":
+        shown = [s for s in steps if s.get("caption")] or steps
+        if not shown:
+            raise HTTPException(404)
+        st = shown[len(shown) * 2 // 3]
+    else:
+        st = next((s for s in steps if s["id"] == step), None)
+        if not st:
+            raise HTTPException(404)
+    out = d / "thumbs" / f"{step}.jpg"
+    if not out.exists():
+        import subprocess
+        import imageio_ffmpeg
+        sync = _yaml(d / "sync.json") if (d / "sync.json").exists() else {}
+        t = max(st["t_start"], st["t_end"] - 0.2) + float(sync.get("offset_s") or 0)
+        out.parent.mkdir(exist_ok=True)
+        tmp = out.with_suffix(f".{secrets.token_hex(3)}.jpg")
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, t):.3f}",
+                        "-i", str(log["video"]), "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", str(tmp)], check=True)
+        os.replace(tmp, out)
+    return FileResponse(out, headers={"Cache-Control": "max-age=3600"})
 
 
 @app.get("/api/runs/{run:path}/info")
