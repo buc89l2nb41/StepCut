@@ -62,10 +62,17 @@ def log_err(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
+def project_dirs() -> list[Path]:
+    """Project folders under demos/ (none yet on a fresh clone: demos/ is not in git)."""
+    if not DEMOS.is_dir():
+        return []
+    return sorted(p for p in DEMOS.iterdir() if p.is_dir() and not p.name.startswith("_"))
+
+
 def project_dir(project: str) -> Path:
     d = DEMOS / project.lower()
     if not d.is_dir() or d.name.startswith("_"):
-        known = [p.name for p in DEMOS.iterdir() if p.is_dir() and not p.name.startswith("_")]
+        known = [p.name for p in project_dirs()]
         raise FileNotFoundError(f"unknown project '{project}'. Known: {known}")
     return d
 

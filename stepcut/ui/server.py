@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .. import core
 from ..chat import chat_for
-from ..core import DEMOS, RUNS, approval_state, project_dir, run_dir, run_id, slug, start_job
+from ..core import DEMOS, RUNS, approval_state, project_dir, project_dirs, run_dir, run_id, slug, start_job
 
 STATIC = Path(__file__).parent / "static"
 TOKEN = secrets.token_urlsafe(24)
@@ -49,7 +49,7 @@ def index():
 @app.get("/api/projects")
 def projects():
     out = []
-    for d in sorted(p for p in DEMOS.iterdir() if p.is_dir() and not p.name.startswith("_")):
+    for d in project_dirs():
         b = _yaml(d / "brief.yaml")
         runs = sorted(RUNS.glob(f"{slug(b.get('project', d.name))}/*/events.jsonl"), reverse=True)
         from ..stages import stage

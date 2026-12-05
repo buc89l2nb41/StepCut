@@ -16,8 +16,6 @@ runs/
 *.mov
 *.mkv
 *.log
-demos/*/refs/
-demos/*/chat/
-demos/*/history/
-demos/*/.approval.json
-demos/*/.dryrun.json
+
+# demo projects (briefs, scenarios, chats) stay on this PC
+demos/

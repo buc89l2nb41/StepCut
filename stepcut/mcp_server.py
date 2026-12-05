@@ -17,7 +17,7 @@ from typing import Any
 import yaml
 from mcp.server.mcpserver import Image, MCPServer
 
-from .core import (DEMOS, RUNS, approval_state, dry_job, job_state, log_err, project_dir, record_job,
+from .core import (RUNS, approval_state, dry_job, job_state, log_err, project_dir, project_dirs, record_job,
                    run_dir, start_job, ui_active)
 
 mcp = MCPServer(
@@ -66,7 +66,7 @@ _run_dir = run_dir
 def list_projects() -> list[dict]:
     """Projects that have a demos/<project>/ folder, with scenario approval state."""
     out = []
-    for d in sorted(p for p in DEMOS.iterdir() if p.is_dir() and not p.name.startswith("_")):
+    for d in project_dirs():
         brief = yaml.safe_load((d / "brief.yaml").read_text(encoding="utf-8")) if (d / "brief.yaml").exists() else {}
         out.append({"project": d.name, "title": brief.get("title", d.name), "repo": brief.get("repo"),
                     "has_scenario": (d / "scenario.yaml").exists(), **approval_state(d),
