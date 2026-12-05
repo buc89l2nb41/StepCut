@@ -183,10 +183,17 @@ def plan(run: dict, info: dict) -> dict:
 
     segs, out = [], 0
     step_out: dict[str, list[int]] = {}
+    # Scene cuts (output frames): source time jumps between two steps (drop, trim). A wait cut
+    # inside one step stays on the same picture, so it is not a scene cut.
+    cuts: list[int] = []
+    prev: tuple[int, str] | None = None  # source end frame and step of the last kept piece
     for r in raw:
         fi, fo = round(r["a"] * fps), round(r["b"] * fps)
         if fo <= fi:
             continue
+        if prev and prev[0] != fi and prev[1] != r["step"]:
+            cuts.append(out)
+        prev = (fo, r["step"])
         if segs and segs[-1]["speed"] == r["speed"] and segs[-1]["src_out"] == fi:
             segs[-1]["src_out"] = fo
             segs[-1]["out_dur"] = max(1, round((fo - segs[-1]["src_in"]) / r["speed"]))
@@ -257,18 +264,29 @@ def plan(run: dict, info: dict) -> dict:
             if t is None:
                 continue
             scale = float(o["zoom"]) if isinstance(o.get("zoom"), (int, float)) and o["zoom"] is not True else float(zc["scale"])
+            # A zoom stays inside its own shot: it starts from the full picture after a cut, and one
+            # that would run past the next cut is held up to it ("cut": no ramp down).
+            f = t * fps + 1e-6
+            lo_cut = max([c for c in cuts if c <= f], default=0)
+            hi_cut = min([c for c in cuts if c > f], default=None)
+            za, zb = max(lo_cut / fps, t - zc["before"]), t + zc["after"]
+            held = hi_cut is not None and zb > (hi_cut - 0.5) / fps
+            if held:
+                zb = (hi_cut - 0.5) / fps  # between the last frame of this shot and the first of the next
             zooms.append({"t": round(t, 3), "x": ev["px"][0] * sx, "y": ev["px"][1] * sy, "scale": scale,
-                          "step": ev.get("step"), "a": max(0.0, t - zc["before"]), "b": t + zc["after"]})
+                          "step": ev.get("step"), "a": za, "b": zb, "cut": held, "shot": lo_cut})
     # merge overlapping windows into groups (pan between points inside a group)
     groups: list[dict] = []
     for z in zooms:
-        if groups and z["a"] <= groups[-1]["b"]:
+        if groups and z["a"] <= groups[-1]["b"] and z["shot"] == groups[-1]["shot"]:
             gp = groups[-1]
             gp["b"] = max(gp["b"], z["b"])
+            gp["cut"] = gp["cut"] or z["cut"]
             gp["points"].append(z)
             gp["scale"] = max(gp["scale"], z["scale"])
         else:
-            groups.append({"a": z["a"], "b": z["b"], "scale": z["scale"], "points": [z]})
+            groups.append({"a": z["a"], "b": z["b"], "scale": z["scale"], "points": [z],
+                           "cut": z["cut"], "shot": z["shot"]})
     for gp in groups:
         gp["b"] = min(gp["b"], total / fps)
 

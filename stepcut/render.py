@@ -82,7 +82,9 @@ def zoom_exprs(groups: list[dict], w: int, h: int) -> tuple[str, str, str] | Non
     z_terms, cx, cy = [], [], []
     for gp in groups:
         a, b, r, s = gp["a"], gp["b"], 0.35, gp["scale"]
-        env = f"min(clip((it-{_f(a)})/{r},0,1),clip(({_f(b)}-it)/{r},0,1))"
+        # a zoom that meets a scene cut is held to its last frame, then drops at once
+        end = f"lt(it,{_f(b)})" if gp.get("cut") else f"clip(({_f(b)}-it)/{r},0,1)"
+        env = f"min(clip((it-{_f(a)})/{r},0,1),{end})"
         z_terms.append(f"{_f(s - 1)}*({env})*({env})*(3-2*({env}))")
         pts = gp["points"]
 
