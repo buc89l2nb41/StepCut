@@ -276,6 +276,7 @@ dialog h3{margin:0 0 4px;font-size:18px}
 dialog .f{display:block;margin-top:14px}
 dialog .f span{display:block;font-size:12.5px;color:var(--dim);margin-bottom:6px;font-weight:600}
 dialog .f input{width:100%}
+dialog .pick{display:flex;gap:8px}dialog .pick input{flex:1;min-width:0}dialog .pick button{flex:none;white-space:nowrap}
 dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 
 /* ---------- thumbs, overview, storyboard, scenes */
@@ -380,7 +381,7 @@ main.home #chat{display:none}
     <div class="hint">영상으로 만들 프로젝트를 등록합니다. 기능과 시나리오는 다음 단계에서 정합니다.</div>
     <label class="f"><span>이름 (영문, 예: lowpoly)</span><input id="npName" required autocomplete="off"></label>
     <label class="f"><span>제목 (화면에 보일 이름)</span><input id="npTitle" autocomplete="off"></label>
-    <label class="f"><span>저장소 폴더</span><input id="npRepo" placeholder="D:/Cursor/LowPolyCultivar" autocomplete="off"></label>
+    <label class="f"><span>저장소 폴더</span><div class="pick"><input id="npRepo" placeholder="D:/Cursor/LowPolyCultivar" autocomplete="off"><button type="button" id="npPick" class="ghost" title="Windows 폴더 선택 창 열기">📁 폴더 찾기</button></div></label>
     <div class="acts"><button value="cancel" formnovalidate class="ghost">취소</button><button value="ok" class="primary">만들기</button></div>
   </form>
 </dialog>
@@ -909,6 +910,19 @@ async function loadModels() {
 $('#model').onchange = e => ls.set('stepcut-chat-model', e.target.value);
 
 $('#newproj').onclick = () => { $('#npName').value = ''; $('#npTitle').value = ''; $('#npRepo').value = ''; $('#newDlg').showModal(); };
+$('#npPick').onclick = async () => {
+  const b = $('#npPick'), was = b.textContent;
+  b.disabled = true; b.textContent = '창에서 고르는 중…';
+  try {
+    const r = await api('/api/pick-folder', {json: {start: $('#npRepo').value.trim()}});
+    if (r.path) {
+      $('#npRepo').value = r.path;
+      // fill the empty name and title from the folder name
+      if (!$('#npName').value.trim()) $('#npName').value = r.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+      if (!$('#npTitle').value.trim()) $('#npTitle').value = r.name;
+    }
+  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = was; }
+};
 $('#newDlg').addEventListener('close', async () => {
   if ($('#newDlg').returnValue !== 'ok') return;
   const name = $('#npName').value.trim(); if (!name) return;

@@ -85,6 +85,33 @@ def new_project(name: str = Body(...), repo: str = Body(""), title: str = Body("
     return {"ok": True, "project": key}
 
 
+_PICK = r"""
+import json, sys, tkinter
+from tkinter import filedialog
+root = tkinter.Tk(); root.withdraw(); root.attributes("-topmost", True)
+path = filedialog.askdirectory(parent=root, title="영상으로 만들 프로젝트 폴더를 고르세요",
+                               initialdir=sys.argv[1] or None, mustexist=True)
+print(json.dumps({"path": path or ""}))
+"""
+
+
+@app.post("/api/pick-folder")
+def pick_folder(start: str = Body("", embed=True), x_stepcut_token: str | None = Header(None)):
+    """Windows folder picker on this PC (the page alone cannot learn a folder's full path)."""
+    import subprocess
+    import sys
+    _human(x_stepcut_token)
+    start = start if start and Path(start).is_dir() else ""
+    # its own process: tkinter wants the main thread, and the server's threads are not that
+    res = subprocess.run([sys.executable, "-c", _PICK, start], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", timeout=900)
+    try:
+        path = json.loads(res.stdout.strip().splitlines()[-1])["path"]
+    except (ValueError, IndexError, KeyError):
+        raise HTTPException(500, "folder picker failed: " + (res.stderr or "").strip()[-300:])
+    return {"ok": True, "path": path, "name": Path(path).name if path else ""}
+
+
 @app.get("/api/p/{project}")
 def project(project: str):
     from ..refs import list_refs
