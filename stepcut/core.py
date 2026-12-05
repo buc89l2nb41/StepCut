@@ -186,18 +186,24 @@ def job_state(jid: str) -> dict:
 def dry_job(d: Path, log, headless: bool = True) -> dict:
     """Test run (Playwright's own low-quality recording). Headless by default so it never takes over the screen."""
     from .runner import run
+    from .stages import save_dry
+    sha = scenario_hash(d)  # the version being tested, even if the file changes meanwhile
     rd = run(d, recorder="playwright", allow_paid=False, retries=0, log=log, headless=headless)
     take = json.loads((rd / "take1" / "steps.json").read_text(encoding="utf-8"))
-    return {"ok": take["ok"], "run": run_id(rd), "error": take.get("error"),
-            "steps": [{k: s.get(k) for k in ("id", "ok", "error", "screenshot", "t_start", "t_end")}
-                      for s in take["steps"]]}
+    res = {"ok": take["ok"], "run": run_id(rd), "error": take.get("error"),
+           "steps": [{k: s.get(k) for k in ("id", "ok", "error", "screenshot", "t_start", "t_end")}
+                     for s in take["steps"]]}
+    save_dry(d, sha, res)
+    return res
 
 
-def record_job(d: Path, allow_paid: bool, log, recorder: str = "screen", hidden: bool = False) -> dict:
+def record_job(d: Path, allow_paid: bool, log, recorder: str = "screen", hidden: bool = False,
+               fps: int | None = None) -> dict:
     from .__main__ import full_run
     if recorder not in ("screen", "screencast"):
         raise ValueError(f"unknown recorder {recorder}")
-    s = full_run(d, recorder=recorder, allow_paid=allow_paid, log=log, headless=hidden and recorder == "screencast")
+    s = full_run(d, recorder=recorder, allow_paid=allow_paid, log=log, headless=hidden and recorder == "screencast",
+                 fps=fps)
     if s.get("run_dir"):
         s["run"] = run_id(Path(s["run_dir"]))
     return s

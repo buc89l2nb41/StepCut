@@ -8,141 +8,128 @@
 <style>
 :root{--bg:#0f1115;--panel:#161a21;--panel2:#1c212a;--line:#2a313c;--text:#e7e9ee;--dim:#9aa3b2;--accent:#ff3d5a;--ok:#3ecf8e;--warn:#f5b84b;--err:#ff6b6b;--blue:#5aa9ff}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 'Malgun Gothic','Segoe UI',sans-serif}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.55 'Malgun Gothic','Segoe UI',sans-serif}
 button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:#3a4352}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.big{padding:10px 22px;font-size:15px;font-weight:600}
 button.go{background:#1f6f4a;border-color:#2a8a5e}
+button.link{background:none;border:none;color:var(--blue);padding:0}
 button:disabled{opacity:.45;cursor:not-allowed}
 textarea,input,select{font:inherit;color:var(--text);background:#0c0e12;border:1px solid var(--line);border-radius:6px;padding:8px}
-textarea{width:100%;resize:vertical}
-header{height:48px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+textarea{width:100%;resize:vertical;font:13px/1.45 Consolas,'Malgun Gothic',monospace}
+header{display:flex;align-items:center;gap:18px;padding:0 16px;height:60px;border-bottom:1px solid var(--line);background:var(--panel)}
 .brand{font-weight:800;font-size:18px}.brand span{color:var(--accent)}
-#status{margin-left:auto;color:var(--dim);font-size:13px;display:flex;gap:12px;align-items:center}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:6px}
+#stepbar{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto}
+.pill{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:18px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;white-space:nowrap;font-size:13px;color:var(--dim)}
+.pill .num{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:#0c0e12;border:1px solid var(--line)}
+.pill.done{color:var(--text)}.pill.done .num{background:#1f6f4a;border-color:#2a8a5e;color:#fff}
+.pill.stale .num{background:#5c4a24;border-color:var(--warn);color:#fff}
+.pill.current{color:#fff;border-color:var(--accent)}.pill.current .num{background:var(--accent);border-color:var(--accent);color:#fff}
+.pill.view{box-shadow:0 0 0 2px #ffffff22 inset;background:#232a35}
+.sep{width:14px;height:1px;background:var(--line);flex:none}
+#status{color:var(--dim);font-size:12px;display:flex;gap:10px;align-items:center;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:5px}
 .dot.on{background:var(--accent);animation:blink 1s infinite}@keyframes blink{50%{opacity:.3}}
-main{display:grid;grid-template-columns:210px minmax(360px,1fr) minmax(380px,1.05fr);height:calc(100% - 48px)}
+main{display:grid;grid-template-columns:200px minmax(420px,1fr) 380px;height:calc(100% - 60px)}
+main.nochat{grid-template-columns:200px 1fr 44px}
 aside{border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px}
-aside h3,.sec h3{margin:4px 0 10px;font-size:12px;letter-spacing:.08em;color:var(--dim);font-weight:600;text-transform:uppercase}
+h3{margin:4px 0 10px;font-size:12px;letter-spacing:.08em;color:var(--dim);font-weight:600}
 .proj{padding:8px 10px;border-radius:6px;cursor:pointer;margin-bottom:4px}
 .proj:hover{background:var(--panel2)}.proj.active{background:#2a1a20;outline:1px solid var(--accent)}
-.proj small{display:block;color:var(--dim)}
-.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);margin-left:4px}
+.proj small{display:block;color:var(--dim);font-size:12px}
+.badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
 .badge.ok{color:var(--ok);border-color:#24573f}.badge.warn{color:var(--warn);border-color:#5c4a24}.badge.err{color:var(--err);border-color:#5c2a2a}
-#chat{display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0}
-#msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
-.msg{max-width:92%;padding:10px 12px;border-radius:10px;white-space:pre-wrap;word-break:break-word}
-.msg.user{align-self:flex-end;background:#26303d}
-.msg.comment{align-self:flex-end;background:#2c2333;border:1px solid #4a3657}
-.msg.agent{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
-.msg .meta{font-size:11px;color:var(--dim);margin-top:6px}
-.tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.tool{font-size:11px;padding:1px 6px;border-radius:4px;background:#11151b;border:1px solid var(--line);color:var(--blue)}
-.tool.running{color:var(--warn)}
-#composer{border-top:1px solid var(--line);padding:10px;background:var(--panel)}
-#composer .row{display:flex;gap:8px;margin-top:8px;align-items:center}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.chip{font-size:12px;padding:3px 9px;border-radius:12px;background:#11151b;border:1px solid var(--line);cursor:pointer;color:var(--dim)}
-.chip:hover{color:var(--text)}
-#right{overflow:auto;display:flex;flex-direction:column}
-.sec{padding:12px 14px;border-bottom:1px solid var(--line)}
-.tabs{display:flex;gap:4px;margin-bottom:10px}.tabs button{padding:4px 10px;font-size:13px}.tabs button.on{border-color:var(--accent);color:#fff}
-.step{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:7px 0;border-bottom:1px dashed #232a34}
-.step .n{color:var(--dim);font-size:12px;text-align:right;padding-top:2px}
-.step .cap{color:var(--text)}.step .id{font-size:12px;color:var(--dim)}
-.step.paid .id::after{content:" · 유료 단계";color:var(--warn)}
-.feat{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+#stage{overflow:auto;padding:22px 28px 40px}
+.stitle{display:flex;align-items:baseline;gap:12px;margin-bottom:4px}
+.stitle h2{margin:0;font-size:22px}.stitle .n{color:var(--accent);font-weight:800;font-size:22px}
+.lead{color:var(--dim);margin:0 0 18px}
+.state{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);margin-bottom:16px}
+.state.ok{border-color:#24573f}.state.warn{border-color:#5c4a24}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 16px;margin-bottom:14px}
+.card h4{margin:0 0 10px;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.nav{display:flex;gap:10px;justify-content:space-between;margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.feat{padding:7px 0;border-bottom:1px dashed #232a34;display:flex;gap:10px}
+.feat:last-child{border-bottom:none}
+.step{display:grid;grid-template-columns:24px 1fr auto;gap:8px;padding:8px 0;border-bottom:1px dashed #232a34;align-items:start}
+.step:last-child{border-bottom:none}
+.step .i{color:var(--dim);font-size:12px;text-align:right;padding-top:2px}
+.step .id{font-size:12px;color:var(--dim)}
+.step .r{font-size:13px}
+.r.ok{color:var(--ok)}.r.bad{color:var(--err)}
+details summary{cursor:pointer;color:var(--dim);font-size:13px;margin:6px 0}
 #drop{border:1.5px dashed var(--line);border-radius:8px;padding:14px;text-align:center;color:var(--dim)}
 #drop.over{border-color:var(--accent);color:var(--text)}
 .ref{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #232a34;font-size:13px}
 .ref a{color:var(--blue);text-decoration:none;flex:1;overflow:hidden;text-overflow:ellipsis}
-video{width:100%;border-radius:8px;background:#000;max-height:360px}
+video{width:100%;border-radius:8px;background:#000;max-height:420px}
 #timeline{position:relative;height:30px;background:#0c0e12;border:1px solid var(--line);border-radius:6px;margin-top:8px;cursor:pointer;overflow:hidden}
 #timeline .seg{position:absolute;top:0;bottom:0;border-right:1px solid #000;font-size:10px;color:#cfd6e2;padding:2px 4px;overflow:hidden;white-space:nowrap}
 #timeline .head{position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}
-.check li{margin:2px 0}.check .e{color:var(--err)}.check .w{color:var(--warn)}.check .n{color:var(--dim)}
-#joblog{font:12px/1.4 Consolas,monospace;background:#0b0d11;border:1px solid var(--line);border-radius:6px;padding:8px;max-height:160px;overflow:auto;white-space:pre-wrap;color:#b8c0cc;display:none}
-.empty{color:var(--dim);padding:24px;text-align:center}
+.check{margin:8px 0 0;padding-left:18px}.check li{margin:2px 0}.check .e{color:var(--err)}.check .w{color:var(--warn)}.check .n{color:var(--dim)}
+.joblog{font:12px/1.4 Consolas,monospace;background:#0b0d11;border:1px solid var(--line);border-radius:6px;padding:8px;max-height:200px;overflow:auto;white-space:pre-wrap;color:#b8c0cc;margin-top:12px}
+.empty{color:var(--dim);padding:18px;text-align:center}
 .hint{font-size:12px;color:var(--dim)}
+.copy{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.copy pre{flex:1;margin:0;white-space:pre-wrap;background:#0c0e12;border:1px solid var(--line);border-radius:6px;padding:8px;font:13px/1.45 'Malgun Gothic',sans-serif}
+/* chat */
+#chat{display:flex;flex-direction:column;border-left:1px solid var(--line);min-width:0;background:var(--panel)}
+#chathead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#chathead b{font-size:13px}
+#msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:94%;padding:9px 11px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:13px}
+.msg.user{align-self:flex-end;background:#26303d}
+.msg.comment{align-self:flex-end;background:#2c2333;border:1px solid #4a3657}
+.msg.agent{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+.msg .meta{font-size:11px;color:var(--dim);margin-top:5px}
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tool{font-size:11px;padding:1px 6px;border-radius:4px;background:#11151b;border:1px solid var(--line);color:var(--blue)}
+.tool.running{color:var(--warn)}
+#composer{border-top:1px solid var(--line);padding:10px}
+#composer .row{margin-top:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{font-size:12px;padding:3px 9px;border-radius:12px;background:#11151b;border:1px solid var(--line);cursor:pointer;color:var(--dim)}
+.chip:hover{color:var(--text)}
+main.nochat #chat > :not(#chathead){display:none}
+main.nochat #chathead b, main.nochat #chathead select{display:none}
 </style>
 </head>
 <body>
 <header>
   <div class="brand">Step<span>Cut</span></div>
-  <div class="hint">영상 계획을 에이전트와 의논하고, 승인한 뒤 녹화합니다</div>
+  <div id="stepbar"></div>
   <div id="status"><span id="recstate"><span class="dot"></span>대기</span><span id="jobstate"></span></div>
 </header>
-<main>
+<main id="main">
   <aside>
     <h3>프로젝트</h3>
     <div id="projects"></div>
     <button id="newproj" style="width:100%;margin-top:8px">+ 새 프로젝트</button>
   </aside>
-
+  <section id="stage"><div class="empty">왼쪽에서 프로젝트를 고르세요.</div></section>
   <section id="chat">
-    <div id="msgs"><div class="empty">왼쪽에서 프로젝트를 고르세요.</div></div>
+    <div id="chathead"><button id="chatToggle" title="채팅 접기/펴기">⇥</button><b>에이전트</b><select id="model" title="이번 대화에 쓸 Cursor 모델" style="margin-left:auto;max-width:170px;font-size:12px;padding:4px"></select></div>
+    <div id="msgs"></div>
     <div id="composer">
       <div class="chips" id="chips"></div>
-      <textarea id="input" rows="3" placeholder="영상을 어떻게 만들지 적어 주세요. (Ctrl+Enter로 보내기)"></textarea>
-      <div class="row">
-        <button class="primary" id="send">보내기</button>
-        <button id="stop">멈추기</button>
-        <select id="model" title="이번 대화에 쓸 Cursor 모델" style="max-width:200px"></select>
-        <span class="hint" id="chatinfo"></span>
-        <button id="reset" style="margin-left:auto">새 대화</button>
-      </div>
-    </div>
-  </section>
-
-  <section id="right">
-    <div class="sec">
-      <h3>계획</h3>
-      <div class="tabs" id="tabs">
-        <button data-tab="steps" class="on">단계</button>
-        <button data-tab="brief">brief.yaml</button>
-        <button data-tab="scenario">scenario.yaml</button>
-        <button data-tab="refs">참고 자료</button>
-      </div>
-      <div id="tab-steps"></div>
-      <div id="tab-brief" style="display:none"><textarea id="briefText" rows="16"></textarea><div class="actions"><button id="saveBrief">brief 저장</button></div></div>
-      <div id="tab-scenario" style="display:none"><textarea id="scenText" rows="18"></textarea><div class="actions"><button id="saveScen">시나리오 저장</button><span class="hint">저장하면 승인이 풀립니다</span></div></div>
-      <div id="tab-refs" style="display:none">
-        <div id="drop">참고할 영상·이미지·글 파일을 여기에 끌어다 놓으세요
-          <div style="margin-top:8px"><select id="refUse"><option value="pacing">pacing (흐름·속도 참고)</option><option value="must_look_like">must_look_like (이런 화면이 나와야 함)</option><option value="captions">captions (자막 말투)</option><option value="style">style</option><option value="info" selected>info (그 밖의 정보)</option></select>
-          <input id="refNote" placeholder="메모 (예: 0:12~0:20처럼 결과를 오래)" style="width:60%"></div>
-          <input type="file" id="refFile" multiple style="margin-top:8px">
-        </div>
-        <div id="refs"></div>
-      </div>
-      <div class="actions">
-        <button id="dry">시험 실행</button>
-        <label class="hint"><input type="checkbox" id="paid"> 유료 단계 포함</label>
-        <button class="go" id="approve">승인</button>
-        <select id="recorder" title="녹화 방식"><option value="screen">화면 녹화</option><option value="screencast">브라우저 녹화 (숨김 가능)</option></select>
-        <label class="hint" id="hiddenWrap" style="display:none"><input type="checkbox" id="hidden"> 창 숨기고 녹화</label>
-        <button class="primary" id="record">녹화</button>
-        <span id="apprstate" class="badge"></span>
-      </div>
-      <div id="joblog" style="margin-top:8px"></div>
-    </div>
-
-    <div class="sec">
-      <h3>영상</h3>
-      <div class="actions" style="margin-top:0">
-        <select id="runs"></select>
-        <button id="renderPrev">미리보기 렌더</button>
-        <button id="renderFinal">최종 렌더</button>
-      </div>
-      <div id="review"><div class="empty">녹화한 영상이 아직 없습니다.</div></div>
+      <textarea id="input" rows="3" placeholder="에이전트에게 부탁할 것을 적어 주세요 (Ctrl+Enter)"></textarea>
+      <div class="row"><button class="primary" id="send">보내기</button><button id="stop">멈추기</button><span class="hint" id="chatinfo"></span><button id="reset" style="margin-left:auto">새 대화</button></div>
     </div>
   </section>
 </main>
 
 <script>
 const TOKEN = document.querySelector('meta[name=stepcut-token]').content;
-const $ = (s) => document.querySelector(s);
-const S = {project: null, data: null, run: null, runInfo: null, polling: null, job: null, lastMsgCount: -1};
+const $ = (s, el = document) => el.querySelector(s);
+const S = {project: null, data: null, stage: null, view: null, follow: true, run: null, runInfo: null, job: null, jobKind: null, lastJob: null, lastMsgCount: -1};
+const STEP_INFO = {
+  brief: {lead: '영상에 꼭 보여 줄 기능과 참고 자료를 정합니다.', chips: ['README를 보고 꼭 보여 줄 기능을 제안해 줘', '참고 자료를 보고 영상 방향을 정리해 줘']},
+  scenario: {lead: '어떤 순서로 클릭하고 입력할지, 각 장면의 자막을 정합니다. 에이전트에게 초안을 부탁하세요.', chips: ['README와 brief를 보고 40초 시나리오 초안을 만들어 줘', '자막을 더 짧고 쉽게 다듬어 줘', '빠진 기능이 들어가게 시나리오를 고쳐 줘']},
+  dry: {lead: '보이지 않는 브라우저로 시나리오를 끝까지 돌려 봅니다. 화면을 가리지 않습니다.', chips: ['시험 실행에서 실패한 단계를 고쳐 줘']},
+  record: {lead: '시나리오를 승인하고 녹화합니다. 녹화는 처음부터 끝까지 한 번에 찍습니다.', chips: []},
+  polish: {lead: '미리보기를 보며 고칠 곳에 코멘트를 남기면 에이전트가 고치고 다시 렌더합니다.', chips: ['검사 결과의 경고를 고쳐 줘', '전체적으로 템포를 조금 빠르게 해 줘']},
+  final: {lead: '최종 화질로 렌더하고, 유튜브나 포트폴리오 사이트에 올릴 파일을 준비합니다.', chips: ['인트로/아웃트로 문구를 다듬어 줘']},
+};
 
 async function api(path, opts = {}) {
   const o = Object.assign({headers: {}}, opts);
@@ -153,127 +140,318 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(j.detail || j.error || r.statusText);
   return j;
 }
-const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ls = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }};
 
 // ---------------------------------------------------------------- projects
 async function loadProjects() {
   const j = await api('/api/projects');
-  const box = $('#projects'); box.innerHTML = '';
-  for (const p of j.projects) {
-    const el = document.createElement('div');
-    el.className = 'proj' + (p.project === S.project ? ' active' : '');
-    el.innerHTML = `${esc(p.title)}${p.approved ? '<span class="badge ok">승인</span>' : p.has_scenario ? '<span class="badge warn">초안</span>' : '<span class="badge">새</span>'}<small>${esc(p.project)} · 영상 ${p.runs}</small>`;
-    el.onclick = () => openProject(p.project);
-    box.appendChild(el);
-  }
-  const rec = $('#recstate');
-  rec.innerHTML = j.recording ? '<span class="dot on"></span>녹화/시험 실행 중' : '<span class="dot"></span>대기';
+  $('#projects').innerHTML = j.projects.map(p => `<div class="proj ${p.project === S.project ? 'active' : ''}" data-p="${esc(p.project)}">${esc(p.title)}
+    <small>${p.step ? (p.step.all_done ? '✓ 완성' : `${'①②③④⑤⑥'[p.step.n - 1]} ${esc(p.step.title)}`) : ''}</small></div>`).join('');
+  $('#projects').querySelectorAll('.proj').forEach(el => el.onclick = () => openProject(el.dataset.p));
+  $('#recstate').innerHTML = j.recording ? '<span class="dot on"></span>녹화 중' : '<span class="dot"></span>대기';
+  return j;
 }
-
 async function openProject(name) {
-  S.project = name; S.lastMsgCount = -1;
-  await loadProjects();
-  await loadProject();
-  await loadChat(true);
+  S.project = name; S.lastMsgCount = -1; S.follow = true; S.run = null; S.runInfo = null; S.lastJob = null;
+  ls.set('stepcut-project', name);
+  await loadProjects(); await refresh(); await loadChat();
+}
+async function refresh() {
+  if (!S.project) return;
+  const [d, st] = await Promise.all([api(`/api/p/${S.project}`), api(`/api/p/${S.project}/stage${S.run ? '?run=' + encodeURIComponent(S.run) : ''}`)]);
+  if (!S.run && st.run) S.run = st.run.run;
+  if (S.follow || !S.view) S.view = st.current;
+  const sig = JSON.stringify([d, st, S.view, S.run]);
+  if (sig === S.sig) return;  // nothing changed: keep checkboxes and the video as they are
+  S.sig = sig; S.data = d; S.stage = st;
+  renderBar(); renderStage();
 }
 
-async function loadProject() {
-  if (!S.project) return;
-  const d = S.data = await api(`/api/p/${S.project}`);
-  // steps
-  const b = d.brief_obj || {};
-  const feats = [...(b.must_show || []).map(f => [f, 'must']), ...(b.nice_to_show || []).map(f => [f, 'nice'])];
-  let h = '';
-  if (feats.length) h += '<div class="feat">' + feats.map(([f, l]) => `<span class="badge ${l === 'must' ? 'ok' : ''}" title="${esc(f.what)}">${l === 'must' ? '꼭' : '있으면'} · ${esc(f.id)}</span>`).join('') + '</div>';
-  if (!d.steps.length) h += '<div class="empty">시나리오가 아직 없습니다. 채팅으로 계획을 의논해 보세요.</div>';
-  d.steps.forEach((s, i) => {
-    h += `<div class="step ${s.paid ? 'paid' : ''}"><div class="n">${i + 1}</div><div><div class="cap">${esc(s.caption) || '<span class="hint">(자막 없음)</span>'}</div><div class="id">${esc(s.id)} · ${esc(s.do)}${s.feature ? ' · ' + esc(s.feature) : ''}${s.hold ? ' · ' + s.hold + '초' : ''}</div></div></div>`;
-  });
-  $('#tab-steps').innerHTML = h;
-  if (document.activeElement !== $('#briefText')) $('#briefText').value = d.brief;
-  if (document.activeElement !== $('#scenText')) $('#scenText').value = d.scenario;
-  // refs
-  $('#refs').innerHTML = (d.references || []).map(r => `<div class="ref"><span class="badge">${esc(r.use)}</span><a href="/api/p/${S.project}/refs/file?file=${encodeURIComponent(r.file)}" target="_blank">${esc(r.file)}</a><span class="hint">${esc(r.note || '')}</span><button data-del="${esc(r.file)}">빼기</button></div>`).join('')
-    + ((d.style || []).length ? `<div class="hint" style="margin-top:8px">공통 규칙: ${d.style.map(s => esc(s.file)).join(', ')}</div>` : '');
-  $('#refs').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await api(`/api/p/${S.project}/refs?file=${encodeURIComponent(b.dataset.del)}`, {method: 'DELETE'}); loadProject(); });
-  // approval
-  const a = d.approval;
-  $('#apprstate').className = 'badge ' + (a.approved ? 'ok' : a.stale ? 'warn' : '');
-  $('#apprstate').textContent = a.approved ? `승인됨 ${a.at || ''}${a.allow_paid ? ' · 유료 허용' : ''}` : a.stale ? '시나리오가 바뀌어 승인이 풀림' : '승인 전';
-  $('#record').disabled = !a.approved;
-  // runs
-  const sel = $('#runs'); const prev = S.run;
-  sel.innerHTML = d.runs.map(r => `<option value="${esc(r.run)}">${esc(r.run.split('/')[1])}${r.final ? ' · 최종' : r.preview ? ' · 미리보기' : ''}${r.recorder === 'playwright' ? ' · 시험' : ''}</option>`).join('');
-  const keep = d.runs.find(r => r.run === prev) ? prev : (d.runs.find(r => r.recorder !== 'playwright') || d.runs[0] || {}).run;
-  if (keep) { sel.value = keep; if (keep !== prev || !S.runInfo) loadRun(keep); } else { S.run = null; $('#review').innerHTML = '<div class="empty">녹화한 영상이 아직 없습니다.</div>'; }
+// ---------------------------------------------------------------- step bar
+function renderBar() {
+  const st = S.stage; if (!st) return;
+  $('#stepbar').innerHTML = st.steps.map((s, i) => `${i ? '<div class="sep"></div>' : ''}<div class="pill ${s.done ? 'done' : ''} ${!s.done && s.stale ? 'stale' : ''} ${s.key === st.current ? 'current' : ''} ${s.key === S.view ? 'view' : ''}" data-k="${s.key}" title="${esc(s.note)}"><span class="num">${s.done ? '✓' : s.n}</span>${esc(s.title)}</div>`).join('');
+  $('#stepbar').querySelectorAll('.pill').forEach(p => p.onclick = () => go(p.dataset.k));
+}
+function go(k) { S.view = k; S.follow = k === S.stage.current; renderBar(); renderStage(); renderChips(); }
+const stepOf = k => S.stage.steps.find(s => s.key === k);
+const order = ['brief', 'scenario', 'dry', 'record', 'polish', 'final'];
+const reachable = k => order.indexOf(k) <= order.indexOf(S.stage.current);
+
+// ---------------------------------------------------------------- stage panels
+function shell(k, body) {
+  const s = stepOf(k), i = order.indexOf(k);
+  const cls = s.done ? 'ok' : s.stale ? 'warn' : '';
+  const prev = i > 0 ? `<button data-go="${order[i - 1]}">← ${esc(stepOf(order[i - 1]).title)}</button>` : '<span></span>';
+  const next = i < 5 ? `<button class="${s.done ? 'go' : ''}" data-go="${order[i + 1]}" ${s.done ? '' : 'disabled title="이 단계를 먼저 끝내 주세요"'}>${esc(stepOf(order[i + 1]).title)} →</button>` : '<span></span>';
+  const locked = !reachable(k) ? `<div class="state warn">앞 단계(${esc(stepOf(S.stage.current).title)})를 먼저 끝내야 이 단계를 할 수 있습니다.</div>` : '';
+  return `<div class="stitle"><span class="n">${'①②③④⑤⑥'[i]}</span><h2>${esc(s.title)}</h2></div><p class="lead">${STEP_INFO[k].lead}</p>
+    <div class="state ${cls}">${s.done ? '✓ ' : s.stale ? '! ' : ''}${esc(s.note)}</div>${locked}${body}
+    <div id="joblog" class="joblog" style="display:none"></div>
+    <div class="nav">${prev}${next}</div>`;
+}
+
+function renderStage() {
+  if (!S.stage) return;
+  const k = S.view;
+  const html = {brief: viewBrief, scenario: viewScenario, dry: viewDry, record: viewRecord, polish: viewPolish, final: viewFinal}[k]();
+  const box = $('#stage');
+  const keep = box.querySelector('textarea:focus, input:focus');
+  if (keep && box.dataset.view === k) return; // don't wipe what the human is typing
+  box.dataset.view = k;
+  box.innerHTML = shell(k, html);
+  box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  ({brief: bindBrief, scenario: bindScenario, dry: bindDry, record: bindRecord, polish: bindPolish, final: bindFinal})[k]();
+  if (S.job || S.lastJob) showJob();
+  renderChips();
+}
+
+// ① brief
+function viewBrief() {
+  const b = S.data.brief_obj || {};
+  const list = (arr, lvl) => (arr || []).map(f => `<div class="feat"><span class="badge ${lvl === 'must' ? 'ok' : ''}">${lvl === 'must' ? '꼭' : '있으면'}</span><div><b>${esc(f.id)}</b> ${esc(f.what || '')}${f.how ? `<div class="hint">${esc(f.how)}</div>` : ''}</div></div>`).join('');
+  const refs = (S.data.references || []).map(r => `<div class="ref"><span class="badge">${esc(r.use)}</span><a href="/api/p/${S.project}/refs/file?file=${encodeURIComponent(r.file)}" target="_blank">${esc(r.file)}</a><span class="hint">${esc(r.note || '')}</span><button data-del="${esc(r.file)}">빼기</button></div>`).join('');
+  return `<div class="card"><h4>보여 줄 기능</h4>${list(b.must_show, 'must') + list(b.nice_to_show, 'nice') || '<div class="hint">아직 없습니다. 아래 brief.yaml에 적거나 에이전트에게 제안을 부탁하세요.</div>'}
+      ${(b.avoid || []).length ? `<div class="hint" style="margin-top:8px">보이면 안 되는 것: ${b.avoid.map(esc).join(' · ')}</div>` : ''}
+      <details><summary>brief.yaml 직접 고치기</summary><textarea id="briefText" rows="16">${esc(S.data.brief)}</textarea><div class="row" style="margin-top:8px"><button id="saveBrief">저장</button></div></details></div>
+    <div class="card"><h4>참고 자료</h4>
+      <div id="drop">영상·이미지·글 파일을 여기에 끌어다 놓으세요
+        <div class="row" style="justify-content:center;margin-top:8px"><select id="refUse"><option value="pacing">흐름·속도 참고</option><option value="must_look_like">이런 화면이 나와야 함</option><option value="captions">자막 말투</option><option value="style">스타일</option><option value="info" selected>그 밖의 정보</option></select>
+        <input id="refNote" placeholder="메모 (예: 0:12~0:20처럼 결과를 오래)" style="width:50%"></div>
+        <input type="file" id="refFile" multiple style="margin-top:8px"></div>
+      <div id="refs">${refs}</div></div>`;
+}
+function bindBrief() {
+  $('#saveBrief').onclick = () => saveFile('brief.yaml', $('#briefText').value);
+  $('#refs').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await api(`/api/p/${S.project}/refs?file=${encodeURIComponent(b.dataset.del)}`, {method: 'DELETE'}); refresh(); });
+  const drop = $('#drop');
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); uploadRefs(e.dataTransfer.files); });
+  $('#refFile').onchange = e => { uploadRefs(e.target.files); e.target.value = ''; };
+}
+async function uploadRefs(files) {
+  for (const f of files) {
+    const fd = new FormData(); fd.append('file', f); fd.append('use', $('#refUse').value); fd.append('note', $('#refNote').value);
+    await fetch(`/api/p/${S.project}/refs`, {method: 'POST', body: fd, headers: {'X-StepCut-Token': TOKEN}});
+  }
+  refresh();
+}
+async function saveFile(name, text) { try { await api(`/api/p/${S.project}/file/${name}`, {method: 'PUT', json: {text}}); document.activeElement.blur(); refresh(); } catch (e) { alert(e.message); } }
+
+// ② scenario
+function viewScenario() {
+  const d = S.data, miss = S.stage.missing_features || [];
+  const steps = d.steps.map((s, i) => `<div class="step"><div class="i">${i + 1}</div><div><div>${esc(s.caption) || '<span class="hint">(자막 없음)</span>'}</div><div class="id">${esc(s.id)} · ${esc(s.do)}${s.feature ? ' · <span style="color:var(--ok)">' + esc(s.feature) + '</span>' : ''}${s.hold ? ' · ' + s.hold + '초' : ''}${s.paid ? ' · <span style="color:var(--warn)">유료</span>' : ''}</div></div><div></div></div>`).join('');
+  return `${miss.length ? `<div class="state warn">시나리오에 아직 없는 기능: ${miss.map(esc).join(', ')}</div>` : ''}
+    <div class="card"><h4>장면 ${d.steps.length}개</h4>${steps || '<div class="empty">시나리오가 아직 없습니다. 오른쪽 채팅에서 초안을 부탁하세요.</div>'}
+    <details><summary>scenario.yaml 직접 고치기 (저장하면 시험 실행과 승인이 다시 필요합니다)</summary><textarea id="scenText" rows="20">${esc(d.scenario)}</textarea><div class="row" style="margin-top:8px"><button id="saveScen">저장</button></div></details></div>`;
+}
+function bindScenario() { const b = $('#saveScen'); if (b) b.onclick = () => saveFile('scenario.yaml', $('#scenText').value); }
+
+// ③ dry run
+function viewDry() {
+  const dry = S.stage.dry || {};
+  const res = S.lastJob && S.lastJob.kind === 'dry' && S.lastJob.result;
+  let rows = '';
+  if (res && res.steps) rows = res.steps.map((s, i) => `<div class="step"><div class="i">${i + 1}</div><div><b>${esc(s.id)}</b>${s.error ? `<div class="hint" style="color:var(--err)">${esc(s.error)}</div>` : ''}${s.screenshot ? `<a class="hint" target="_blank" href="/api/runs/${res.run}/media/${esc(s.screenshot.replace(/\\/g, '/').split('/').slice(-2).join('/'))}">그때 화면 보기</a>` : ''}</div><div class="r ${s.ok ? 'ok' : 'bad'}">${s.ok ? '✓ 통과' : '✗ 실패'}</div></div>`).join('');
+  return `<div class="card"><div class="row"><button class="primary big" id="dry" ${reachable('dry') ? '' : 'disabled'}>시험 실행</button>
+      <label class="hint"><input type="checkbox" id="dryVisible"> 화면에 띄워서 보기</label></div>
+      ${dry.at ? `<div class="hint" style="margin-top:8px">마지막 시험: ${esc(dry.at)} · ${dry.passed ? '통과' : dry.stale ? '예전 시나리오로 한 시험' : '실패'}</div>` : ''}</div>
+    ${rows ? `<div class="card"><h4>단계별 결과</h4>${rows}</div>` : ''}`;
+}
+function bindDry() { $('#dry').onclick = () => startJob(`/api/p/${S.project}/dry_run`, {visible: $('#dryVisible').checked}, 'dry'); }
+
+// ④ approve & record
+function viewRecord() {
+  const a = S.stage.approval, ok = reachable('record');
+  const rec = ls.get('stepcut-recorder') || 'screen', fps = ls.get('stepcut-fps') || '30';
+  const paidSteps = S.data.steps.filter(s => s.paid).map(s => s.id);
+  return `<div class="card"><h4>1. 승인</h4>
+      <div class="row"><span class="badge ${a.approved ? 'ok' : a.stale ? 'warn' : ''}">${a.approved ? `승인됨 ${esc(a.at || '')}${a.allow_paid ? ' · 유료 허용' : ''}` : a.stale ? '시나리오가 바뀌어 승인이 풀림' : '승인 전'}</span>
+      ${paidSteps.length ? `<label class="hint"><input type="checkbox" id="paid" ${a.allow_paid ? 'checked' : ''}> 유료 단계도 허용 (${paidSteps.map(esc).join(', ')})</label>` : ''}
+      <button class="go" id="approve" ${ok && !a.approved ? '' : 'disabled'}>지금 시나리오 승인</button></div></div>
+    <div class="card"><h4>2. 녹화</h4>
+      <div class="row"><select id="recorder"><option value="screen" ${rec === 'screen' ? 'selected' : ''}>화면 녹화 (부드러움, 화면 차지)</option><option value="screencast" ${rec === 'screencast' ? 'selected' : ''}>브라우저 녹화 (숨김 가능, 덜 부드러움)</option></select>
+      <select id="fps"><option ${fps === '30' ? 'selected' : ''}>30</option><option ${fps === '60' ? 'selected' : ''}>60</option></select><span class="hint">fps</span>
+      <label class="hint" id="hiddenWrap"><input type="checkbox" id="hidden"> 창 숨기고 녹화</label></div>
+      <div class="row" style="margin-top:12px"><button class="primary big" id="record" ${ok && a.approved ? '' : 'disabled'}>녹화 시작</button>
+      <span class="hint">${(S.stage.runs || []).length ? `이전 녹화의 편집(자막·자르기·확대)은 새 녹화로 자동으로 옮겨집니다.` : ''}</span></div></div>`;
+}
+function bindRecord() {
+  const sync = () => { $('#hiddenWrap').style.display = $('#recorder').value === 'screencast' ? '' : 'none'; ls.set('stepcut-recorder', $('#recorder').value); ls.set('stepcut-fps', $('#fps').value); };
+  $('#recorder').onchange = sync; $('#fps').onchange = sync; sync();
+  $('#approve').onclick = async () => {
+    const paid = !!($('#paid') && $('#paid').checked);
+    if (!confirm(`지금 시나리오를 승인할까요?${paid ? '\n유료 단계(돈이 나가는 생성)도 허용합니다.' : ''}`)) return;
+    try { await api(`/api/p/${S.project}/approve`, {json: {allow_paid: paid}}); refresh(); loadProjects(); } catch (e) { alert(e.message); }
+  };
+  $('#record').onclick = () => {
+    const recorder = $('#recorder').value, hidden = recorder === 'screencast' && $('#hidden').checked;
+    const how = recorder === 'screen' ? '약 1분 동안 앱이 전체 화면으로 뜨고 화면을 녹화합니다. 그동안 화면을 건드리지 마세요.'
+      : hidden ? '보이지 않는 브라우저에서 녹화합니다. 화면을 계속 쓰셔도 됩니다.' : '약 1분 동안 앱이 전체 화면으로 뜨고 브라우저 화면을 녹화합니다.';
+    if (!confirm('녹화를 시작할까요? ' + how)) return;
+    startJob(`/api/p/${S.project}/record`, {allow_paid: !!($('#paid') && $('#paid').checked) && S.stage.approval.allow_paid, recorder, hidden, fps: +$('#fps').value}, 'run');
+  };
+}
+
+// ⑤ polish
+function runOptions() {
+  return (S.stage.runs || []).map((r, i) => `<option value="${esc(r.run)}" ${r.run === S.run ? 'selected' : ''}>녹화 ${(S.stage.runs.length - i)} · ${esc(r.run.split('/')[1])}${i === 0 ? ' (최신)' : ''}${r.current ? '' : ' · 예전 시나리오'}${r.final ? ' · 최종' : ''}</option>`).join('');
+}
+function viewPolish() {
+  if (!(S.stage.runs || []).length) return `<div class="card empty">아직 녹화가 없습니다. ④에서 녹화하세요.</div>`;
+  const r = S.stage.run || {};
+  return `<div class="card"><div class="row"><select id="runs">${runOptions()}</select><button id="renderPrev">미리보기 다시 렌더</button>
+      ${r.carried_from ? `<span class="hint">편집을 ${esc(r.carried_from.split('/')[1])} 녹화에서 가져옴</span>` : ''}</div>
+      <div id="review" style="margin-top:12px"><div class="empty">불러오는 중…</div></div></div>
+    <div class="card"><h4>편집으로 못 고칠 때</h4><div class="row">
+      <button data-go="record">같은 시나리오로 다시 녹화 (④)</button><button data-go="scenario">시나리오 고치기 (②)</button></div>
+      <div class="hint" style="margin-top:6px">다시 녹화해도 지금까지의 편집은 같은 장면에 자동으로 옮겨집니다.</div></div>`;
+}
+function bindPolish() {
+  if (!$('#runs')) return;
+  $('#runs').onchange = e => { S.run = e.target.value; S.runInfo = null; refresh(); };
+  $('#renderPrev').onclick = () => startJob(`/api/runs/${S.run}/render`, {quality: 'preview'}, 'render');
+  loadRun(S.run, 'preview');
+}
+
+// ⑥ final
+function viewFinal() {
+  if (!(S.stage.runs || []).length) return `<div class="card empty">아직 녹화가 없습니다.</div>`;
+  const r = S.stage.run || {};
+  return `<div class="card"><div class="row"><select id="runs">${runOptions()}</select>
+      <button class="primary big" id="renderFinal" ${reachable('final') ? '' : 'disabled'}>최종 렌더</button></div>
+      <div id="review" style="margin-top:12px"></div></div>
+    <div class="card"><h4>올리기</h4>
+      <div class="row"><button class="go" id="kit" ${r.final ? '' : 'disabled'}>유튜브 업로드 준비</button><span class="hint">영상·제목·설명·자막·썸네일을 한 폴더에 모으고, 그 폴더와 유튜브 업로드 페이지를 엽니다.</span></div>
+      <div id="kitbox"></div>
+      <div class="hint" style="margin-top:10px">포트폴리오 사이트에 바로 넣을 때는 final.mp4를 사이트에 복사해 &lt;video&gt;로 넣으면 됩니다.</div></div>`;
+}
+function bindFinal() {
+  if (!$('#runs')) return;
+  $('#runs').onchange = e => { S.run = e.target.value; S.runInfo = null; refresh(); };
+  $('#renderFinal').onclick = () => startJob(`/api/runs/${S.run}/render`, {quality: 'final'}, 'render');
+  $('#kit').onclick = async () => {
+    try {
+      const k = await api(`/api/runs/${S.run}/upload_kit`, {json: {open_folder: true}});
+      window.open('https://www.youtube.com/upload', '_blank');
+      $('#kitbox').innerHTML = `<div class="hint" style="margin:8px 0">${esc(k.folder)} · ${k.files.map(esc).join(', ')}</div>
+        <div class="copy"><pre id="kTitle">${esc(k.title)}</pre><button data-copy="kTitle">제목 복사</button></div>
+        <div class="copy"><pre id="kDesc">${esc(k.description)}</pre><button data-copy="kDesc">설명 복사</button></div>`;
+      $('#kitbox').querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText($('#' + b.dataset.copy).textContent).then(() => { b.textContent = '복사됨'; }));
+      refresh();
+    } catch (e) { alert(e.message); }
+  };
+  loadRun(S.run, 'final');
+}
+
+// ---------------------------------------------------------------- video review
+async function loadRun(run, prefer) {
+  if (!run) return;
+  let info;
+  try { info = S.runInfo = await api(`/api/runs/${run}/info`); } catch (e) { $('#review').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const src = prefer === 'final' ? info.videos.final : (info.videos.preview || info.videos.final);
+  if (!src) { $('#review').innerHTML = `<div class="empty">${prefer === 'final' ? '최종 렌더 전입니다.' : '렌더가 없습니다. 미리보기 다시 렌더를 눌러 주세요.'}</div>`; return; }
+  const total = info.final_seconds || 1;
+  const segs = info.steps.filter(s => s.output).map((s, i) => `<div class="seg" data-t="${s.output[0]}" title="${esc(s.id)}: ${esc(s.caption)}" style="left:${s.output[0] / total * 100}%;width:${(s.output[1] - s.output[0]) / total * 100}%;background:hsla(${(i * 47) % 360},45%,35%,.8)">${esc(s.id)}</div>`).join('');
+  const c = info.check;
+  const chk = c ? `<ul class="check">${c.errors.map(x => `<li class="e">✗ ${esc(x)}</li>`).join('')}${c.warnings.map(x => `<li class="w">! ${esc(x)}</li>`).join('')}${(c.coverage || []).map(f => `<li class="${f.shown ? 'n' : 'e'}">${f.shown ? '✓' : '✗'} ${esc(f.id)} ${f.shown ? f.at + '초' : '빠짐'}</li>`).join('')}${c.notes.map(x => `<li class="n">· ${esc(x)}</li>`).join('')}</ul>` : '';
+  $('#review').innerHTML = `<video id="player" src="${src}?v=${Date.now()}" controls preload="metadata"></video>
+    <div id="timeline">${segs}<div class="head" id="head"></div></div>
+    ${prefer === 'final' ? '' : `<div class="row" style="margin-top:10px"><input id="cmt" placeholder="지금 재생 위치에 대한 코멘트 (예: 자막이 너무 빨라요)" style="flex:1"><button class="primary" id="cmtSend">코멘트 보내기</button></div>`}
+    <div class="hint" style="margin-top:6px">${info.final_seconds}초 · 싱크 보정 ${Math.round((info.sync.offset_s || 0) * 1000)}ms · 확대 ${info.zoom_groups}곳 ${c ? (c.ok ? '<span class="badge ok">검사 통과</span>' : '<span class="badge err">검사 실패</span>') : ''}</div>${chk}`;
+  const v = $('#player');
+  v.ontimeupdate = () => { $('#head').style.left = (v.currentTime / total * 100) + '%'; };
+  $('#timeline').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); v.currentTime = (e.clientX - r.left) / r.width * total; };
+  const cs = $('#cmtSend');
+  if (cs) cs.onclick = async () => {
+    const text = $('#cmt').value.trim(); if (!text) return;
+    try { await api(`/api/runs/${run}/comment`, {json: {t: v.currentTime, text, project: S.project, model: $('#model').value || null}}); $('#cmt').value = ''; openChat(); loadChat(); } catch (e) { alert(e.message); }
+  };
+}
+
+// ---------------------------------------------------------------- jobs
+async function startJob(path, body, kind) {
+  try { const r = await api(path, {json: body || {}}); if (!r.ok) throw new Error(r.error); S.job = r.job; S.jobKind = kind; showJob(); pollJob(); }
+  catch (e) { alert(e.message); }
+}
+function showJob() {
+  const el = $('#joblog'); if (!el) return;
+  const j = S.jobState || S.lastJob; if (!j) return;
+  el.style.display = 'block';
+  el.textContent = `[${{dry: '시험 실행', run: '녹화', render: '렌더'}[j.kind] || j.kind}] ${j.state === 'running' ? '진행 중' : j.state === 'done' ? '끝' : '실패'} · ${j.elapsed_s}s\n` + (j.log_tail || []).join('\n') + (j.error ? `\n오류: ${j.error}` : '');
+  el.scrollTop = 1e9;
+}
+async function pollJob() {
+  if (!S.job) return;
+  const j = S.jobState = await api(`/api/jobs/${S.job}`);
+  showJob();
+  $('#jobstate').textContent = j.state === 'running' ? `${{dry: '시험 실행', run: '녹화', render: '렌더'}[j.kind] || j.kind} ${j.elapsed_s}s` : '';
+  if (j.state === 'running') return;
+  S.lastJob = j; S.job = null; S.jobState = null;
+  if (j.kind === 'run' && j.result && j.result.run) { S.run = j.result.run; S.runInfo = null; }
+  S.follow = true;
+  await loadProjects(); await refresh();
 }
 
 // ---------------------------------------------------------------- chat
+function renderChips() {
+  const k = S.view || 'brief';
+  $('#chips').innerHTML = (STEP_INFO[k].chips || []).map(c => `<span class="chip">${esc(c)}</span>`).join('');
+  $('#chips').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#input').value = c.textContent; $('#input').focus(); });
+}
 function renderMsgs(st) {
-  const box = $('#msgs');
-  const msgs = st.messages || [];
+  const box = $('#msgs'), msgs = st.messages || [];
   let h = '';
   for (const m of msgs) {
     if (m.role === 'user') h += `<div class="msg ${m.kind === 'comment' ? 'comment' : 'user'}">${esc(m.text)}</div>`;
     else h += `<div class="msg agent">${esc(m.text) || (m.error ? '' : '(빈 답)')}${m.error ? `<div class="meta" style="color:var(--err)">${esc(m.error)}</div>` : ''}${(m.tools || []).length ? '<div class="tools">' + m.tools.map(t => `<span class="tool">${esc(t)}</span>`).join('') + '</div>' : ''}<div class="meta">${esc(m.model || '')}${m.seconds ? ' · ' + m.seconds + '초' : ''}</div></div>`;
   }
   const lv = st.live;
-  if (lv && lv.running) {
-    h += `<div class="msg agent">${esc(lv.text) || '<span class="hint">생각하는 중…</span>'}${lv.tools.length ? '<div class="tools">' + lv.tools.map(t => `<span class="tool ${t.state}">${esc(t.name)}</span>`).join('') + '</div>' : ''}<div class="meta">${esc(lv.model || lv.model_id || '')} · ${Math.round((Date.now() / 1000) - lv.started)}초째</div></div>`;
-  }
-  if (!h) h = '<div class="empty">어떤 영상을 만들지 적어 보세요. 예: "README 보고 40초 계획 초안 만들어 줘"</div>';
+  if (lv && lv.running) h += `<div class="msg agent">${esc(lv.text) || '<span class="hint">생각하는 중…</span>'}${lv.tools.length ? '<div class="tools">' + lv.tools.map(t => `<span class="tool ${t.state}">${esc(t.name)}</span>`).join('') + '</div>' : ''}<div class="meta">${esc(lv.model || lv.model_id || '')} · ${Math.round(Date.now() / 1000 - lv.started)}초째</div></div>`;
+  if (!h) h = '<div class="empty">무엇이든 물어보세요. 지금 보고 있는 단계가 에이전트에게 함께 전달됩니다.</div>';
   const atBottom = box.scrollTop + box.clientHeight > box.scrollHeight - 60;
   box.innerHTML = h;
   if (atBottom || msgs.length !== S.lastMsgCount) box.scrollTop = box.scrollHeight;
   S.lastMsgCount = msgs.length;
   $('#send').disabled = !!(lv && lv.running);
-  $('#chatinfo').textContent = lv && lv.running ? '에이전트가 답하는 중' : '';
+  $('#chatinfo').textContent = lv && lv.running ? '답하는 중' : '';
 }
-
-async function loadChat(force) {
+async function loadChat() {
   if (!S.project) return;
   const st = await api(`/api/p/${S.project}/chat`);
   renderMsgs(st);
   const running = st.live && st.live.running;
-  if (S.wasRunning && !running) { loadProject(); loadProjects(); }
+  if (S.wasRunning && !running) { loadProjects(); refresh(); }
   S.wasRunning = running;
 }
-
-async function send(text) {
-  text = (text ?? $('#input').value).trim();
+async function send() {
+  const text = $('#input').value.trim();
   if (!text || !S.project) return;
-  try { await api(`/api/p/${S.project}/chat`, {json: {text, model: $('#model').value || null}}); $('#input').value = ''; loadChat(); }
-  catch (e) { alert(e.message); }
+  try { await api(`/api/p/${S.project}/chat`, {json: {text, model: $('#model').value || null}}); $('#input').value = ''; loadChat(); } catch (e) { alert(e.message); }
 }
-$('#send').onclick = () => send();
+$('#send').onclick = send;
 $('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
 $('#stop').onclick = () => S.project && api(`/api/p/${S.project}/chat/stop`, {json: {}});
 $('#reset').onclick = async () => { if (S.project && confirm('대화를 처음부터 다시 시작할까요? (계획 파일은 그대로)')) { await api(`/api/p/${S.project}/chat/reset`, {json: {}}); loadChat(); } };
-const CHIPS = ['README와 brief를 보고 40초 영상 계획 초안을 만들어 줘', '참고 자료를 보고 흐름을 맞춰 줘', '시험 실행(dry_run)하고 결과 알려 줘', '자막을 더 짧고 쉽게 다듬어 줘', '지금 계획을 한 번에 정리해 줘'];
-$('#chips').innerHTML = CHIPS.map(c => `<span class="chip">${esc(c)}</span>`).join('');
-$('#chips').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#input').value = c.textContent; $('#input').focus(); });
+function openChat() { $('#main').classList.remove('nochat'); ls.set('stepcut-chat', 'open'); }
+$('#chatToggle').onclick = () => { const closed = $('#main').classList.toggle('nochat'); ls.set('stepcut-chat', closed ? 'closed' : 'open'); };
+if (ls.get('stepcut-chat') === 'closed') $('#main').classList.add('nochat');
 
-// ---------------------------------------------------------------- plan tabs & files
-$('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => {
-  $('#tabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-  for (const t of ['steps', 'brief', 'scenario', 'refs']) $('#tab-' + t).style.display = t === b.dataset.tab ? '' : 'none';
-});
-async function saveFile(name, text) { try { await api(`/api/p/${S.project}/file/${name}`, {method: 'PUT', json: {text}}); loadProject(); } catch (e) { alert(e.message); } }
-$('#saveBrief').onclick = () => saveFile('brief.yaml', $('#briefText').value);
-$('#saveScen').onclick = () => saveFile('scenario.yaml', $('#scenText').value);
-
-async function uploadRefs(files) {
-  for (const f of files) {
-    const fd = new FormData(); fd.append('file', f); fd.append('use', $('#refUse').value); fd.append('note', $('#refNote').value);
-    await fetch(`/api/p/${S.project}/refs`, {method: 'POST', body: fd, headers: {'X-StepCut-Token': TOKEN}});
-  }
-  $('#refNote').value = ''; loadProject();
+async function loadModels() {
+  const sel = $('#model');
+  sel.innerHTML = '<option value="">모델 불러오는 중…</option>';
+  try {
+    const j = await api('/api/models');
+    const saved = ls.get('stepcut-model'), ids = new Set(j.models.map(m => m.id)), def = j.default;
+    const first = j.models.filter(m => m.id === def), rest = j.models.filter(m => m.id !== def);
+    sel.innerHTML = (first.length ? first : [{id: def, name: def}]).map(m => `<option value="${esc(m.id)}">기본 · ${esc(m.name)}</option>`).join('') + rest.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+    sel.value = saved && (ids.has(saved) || saved === def) ? saved : def;
+  } catch (e) { sel.innerHTML = '<option value="">기본 모델</option>'; }
 }
-const drop = $('#drop');
-drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
-drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (S.project) uploadRefs(e.dataTransfer.files); });
-$('#refFile').onchange = e => { if (S.project) uploadRefs(e.target.files); e.target.value = ''; };
+$('#model').onchange = e => ls.set('stepcut-model', e.target.value);
 
 $('#newproj').onclick = async () => {
   const name = prompt('프로젝트 이름 (영문, 예: lowpoly)'); if (!name) return;
@@ -281,106 +459,12 @@ $('#newproj').onclick = async () => {
   try { const r = await api('/api/projects', {json: {name, repo, title: name}}); openProject(r.project); } catch (e) { alert(e.message); }
 };
 
-// ---------------------------------------------------------------- actions & jobs
-async function startJob(path, body) {
-  try { const r = await api(path, {json: body || {}}); if (!r.ok) throw new Error(r.error); S.job = r.job; $('#joblog').style.display = 'block'; pollJob(); }
-  catch (e) { alert(e.message); }
-}
-$('#dry').onclick = () => S.project && startJob(`/api/p/${S.project}/dry_run`);
-$('#approve').onclick = async () => {
-  if (!S.project) return;
-  const paid = $('#paid').checked;
-  if (!confirm(`지금 시나리오를 승인할까요?${paid ? '\n유료 단계(돈이 나가는 생성)도 허용합니다.' : ''}`)) return;
-  try { await api(`/api/p/${S.project}/approve`, {json: {allow_paid: paid}}); loadProject(); loadProjects(); } catch (e) { alert(e.message); }
-};
-$('#record').onclick = () => {
-  if (!S.project) return;
-  const recorder = $('#recorder').value, hidden = recorder === 'screencast' && $('#hidden').checked;
-  const how = recorder === 'screen' ? '약 1분 동안 앱이 전체 화면으로 뜨고, StepCut이 화면을 직접 녹화합니다. 그동안 화면을 건드리지 마세요.'
-    : hidden ? '보이지 않는 브라우저에서 StepCut이 직접 녹화합니다. 화면을 계속 쓰셔도 됩니다.'
-    : '약 1분 동안 앱이 전체 화면으로 뜨고, StepCut이 브라우저 화면을 직접 녹화합니다.';
-  if (!confirm('녹화를 시작할까요? ' + how)) return;
-  startJob(`/api/p/${S.project}/record`, {allow_paid: $('#paid').checked, recorder, hidden});
-};
-try { const r = localStorage.getItem('stepcut-recorder'); if (r && $(`#recorder option[value="${r}"]`)) $('#recorder').value = r; } catch (e) {}
-const syncRecorder = () => { $('#hiddenWrap').style.display = $('#recorder').value === 'screencast' ? '' : 'none';
-  try { localStorage.setItem('stepcut-recorder', $('#recorder').value); } catch (e) {} };
-$('#recorder').onchange = syncRecorder; syncRecorder();
-
-async function pollJob() {
-  if (!S.job) return;
-  const j = await api(`/api/jobs/${S.job}`);
-  $('#joblog').textContent = `[${j.kind}] ${j.state} · ${j.elapsed_s}s\n` + (j.log_tail || []).join('\n') + (j.error ? `\n오류: ${j.error}` : '');
-  $('#joblog').scrollTop = 1e9;
-  $('#jobstate').textContent = j.state === 'running' ? `${j.kind} 진행 중 ${j.elapsed_s}s` : '';
-  if (j.state === 'running') return;
-  const res = j.result || {};
-  if (j.kind === 'dry' && res.steps) {
-    const bad = res.steps.filter(s => !s.ok);
-    $('#joblog').textContent += `\n\n시험 실행 ${res.ok ? '통과' : '실패'}: ${res.steps.length - bad.length}/${res.steps.length} 단계` + bad.map(s => `\n  ✗ ${s.id}: ${s.error}`).join('');
-  }
-  if (j.kind === 'run' && res.run) { S.run = res.run; }
-  S.job = null; loadProjects(); loadProject();
-  if (S.run) loadRun(S.run);
-}
-
-// ---------------------------------------------------------------- review
-$('#runs').onchange = e => loadRun(e.target.value);
-$('#renderPrev').onclick = () => S.run && startJob(`/api/runs/${S.run}/render`, {quality: 'preview'});
-$('#renderFinal').onclick = () => S.run && startJob(`/api/runs/${S.run}/render`, {quality: 'final'});
-
-async function loadRun(run) {
-  S.run = run;
-  let info;
-  try { info = S.runInfo = await api(`/api/runs/${run}/info`); } catch (e) { $('#review').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  const src = info.videos.final || info.videos.preview;
-  if (!src) { $('#review').innerHTML = '<div class="empty">렌더가 없습니다. 미리보기 렌더를 눌러 주세요.</div>'; return; }
-  const total = info.final_seconds || 1;
-  const segs = info.steps.filter(s => s.output).map((s, i) => {
-    const l = s.output[0] / total * 100, w = (s.output[1] - s.output[0]) / total * 100;
-    const hue = (i * 47) % 360;
-    return `<div class="seg" data-t="${s.output[0]}" title="${esc(s.id)}: ${esc(s.caption)}" style="left:${l}%;width:${w}%;background:hsla(${hue},45%,35%,.8)">${esc(s.id)}</div>`;
-  }).join('');
-  const c = info.check;
-  const chk = c ? `<ul class="check">${c.errors.map(x => `<li class="e">✗ ${esc(x)}</li>`).join('')}${c.warnings.map(x => `<li class="w">! ${esc(x)}</li>`).join('')}${c.notes.map(x => `<li class="n">· ${esc(x)}</li>`).join('')}${(c.coverage || []).map(f => `<li class="${f.shown ? 'n' : 'e'}">${f.shown ? '✓' : '✗'} ${esc(f.id)} ${f.shown ? f.at + '초' : '빠짐'}</li>`).join('')}</ul>` : '';
-  $('#review').innerHTML = `
-    <video id="player" src="${src}?v=${Date.now()}" controls preload="metadata"></video>
-    <div id="timeline">${segs}<div class="head" id="head"></div></div>
-    <div class="actions"><input id="cmt" placeholder="지금 재생 위치에 대한 코멘트 (예: 자막이 너무 빨라요)" style="flex:1"><button class="primary" id="cmtSend">코멘트 보내기</button></div>
-    <div class="hint">${esc(run)} · ${info.final_seconds}초 · 싱크 보정 ${Math.round((info.sync.offset_s || 0) * 1000)}ms · 확대 ${info.zoom_groups}곳 ${c ? (c.ok ? '<span class="badge ok">검사 통과</span>' : '<span class="badge err">검사 실패</span>') : ''}</div>
-    ${chk}`;
-  const v = $('#player');
-  v.ontimeupdate = () => { $('#head').style.left = (v.currentTime / total * 100) + '%'; };
-  $('#timeline').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); v.currentTime = (e.clientX - r.left) / r.width * total; };
-  $('#cmtSend').onclick = async () => {
-    const text = $('#cmt').value.trim(); if (!text) return;
-    try { await api(`/api/runs/${run}/comment`, {json: {t: v.currentTime, text, project: S.project, model: $('#model').value || null}}); $('#cmt').value = ''; loadChat(); } catch (e) { alert(e.message); }
-  };
-}
-
-// ---------------------------------------------------------------- models
-async function loadModels() {
-  const sel = $('#model');
-  sel.innerHTML = '<option value="">모델 목록 불러오는 중…</option>';
-  try {
-    const j = await api('/api/models');
-    const saved = (() => { try { return localStorage.getItem('stepcut-model'); } catch { return null; } })();
-    const ids = new Set(j.models.map(m => m.id));
-    const def = j.default;
-    const first = j.models.filter(m => m.id === def);
-    const rest = j.models.filter(m => m.id !== def);
-    sel.innerHTML = (first.length ? first : [{id: def, name: def}]).map(m => `<option value="${esc(m.id)}">기본 · ${esc(m.name)}</option>`).join('')
-      + rest.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
-    sel.value = saved && (ids.has(saved) || saved === def) ? saved : def;
-  } catch (e) { sel.innerHTML = '<option value="">기본 모델</option>'; }
-}
-$('#model').onchange = e => { try { localStorage.setItem('stepcut-model', e.target.value); } catch {} };
-loadModels();
-
 // ---------------------------------------------------------------- loop
+loadModels();
 setInterval(() => { loadChat().catch(() => {}); }, 1200);
-setInterval(() => { pollJob().catch(() => {}); loadProjects().catch(() => {}); }, 2500);
-loadProjects().then(() => { const first = document.querySelector('.proj'); if (first) first.click(); });
+setInterval(() => { pollJob().catch(() => {}); }, 1500);
+setInterval(() => { if (!S.job && S.project && !['polish', 'final'].includes(S.view)) refresh().catch(() => {}); loadProjects().catch(() => {}); }, 4000);
+loadProjects().then(j => { const want = ls.get('stepcut-project'); const p = j.projects.find(x => x.project === want) || j.projects[0]; if (p) openProject(p.project); });
 </script>
 </body>
 </html>

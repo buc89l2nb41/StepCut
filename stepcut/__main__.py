@@ -34,6 +34,10 @@ def full_run(scenario: Path, recorder: str = "screen", allow_paid: bool = False,
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     if not summary["ok"]:
         return summary
+    from .stages import carry_edits
+    carried = carry_edits(run_dir, log=log)
+    if carried:
+        summary["carried_edits"] = carried
     t1 = time.monotonic()
     r = render(run_dir, render_quality, log=log)
     summary.update({"render": r, "render_s": round(time.monotonic() - t1, 1)})

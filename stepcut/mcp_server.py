@@ -200,6 +200,16 @@ def run_scenario(project: str, allow_paid: bool = False, recorder: str = "screen
     return start_job("run", record_job, exclusive=True, d=d, allow_paid=allow_paid, recorder=recorder)
 
 
+@mcp.tool()
+@_safe
+def get_stage(project: str) -> dict:
+    """Where the project is in the six steps (brief, scenario, dry run, record, polish, final),
+    with what is missing for each. Steps 3-6 go stale on their own when scenario.yaml changes."""
+    from .stages import stage
+    s = stage(_project_dir(project))
+    return {"current": s["current"], "steps": s["steps"], "missing_features": s["missing_features"], "run": s["run"]}
+
+
 # ------------------------------------------------------------------ runs
 @mcp.tool()
 @_safe

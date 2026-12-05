@@ -52,9 +52,16 @@ def projects():
     for d in sorted(p for p in DEMOS.iterdir() if p.is_dir() and not p.name.startswith("_")):
         b = _yaml(d / "brief.yaml")
         runs = sorted(RUNS.glob(f"{slug(b.get('project', d.name))}/*/events.jsonl"), reverse=True)
+        from ..stages import stage
+        try:
+            sg = stage(d)
+            step = {"n": sg["current_n"], "title": next(s["title"] for s in sg["steps"] if s["key"] == sg["current"]),
+                    "all_done": all(s["done"] for s in sg["steps"])}
+        except Exception:  # noqa: BLE001
+            step = None
         out.append({"project": d.name, "title": b.get("title", d.name), "repo": b.get("repo"),
                     "has_scenario": (d / "scenario.yaml").exists(), **approval_state(d),
-                    "runs": len(runs)})
+                    "runs": len(runs), "step": step})
     return {"projects": out, "recording": core._record_lock.locked()}
 
 
@@ -111,6 +118,12 @@ def save_file(project: str, name: str, text: str = Body(..., embed=True), x_step
     return {"ok": True, "approval": approval_state(project_dir(project))}
 
 
+@app.get("/api/p/{project}/stage")
+def project_stage(project: str, run: str | None = None):
+    from ..stages import stage
+    return stage(project_dir(project), run)
+
+
 # ------------------------------------------------------------------ references
 @app.post("/api/p/{project}/refs")
 async def upload_ref(project: str, file: UploadFile = File(...), use: str = Form("info"), note: str = Form(""),
@@ -158,7 +171,15 @@ def models():
 def chat_send(project: str, text: str = Body(...), model: str | None = Body(None),
               x_stepcut_token: str | None = Header(None)):
     _human(x_stepcut_token)
-    return chat_for(project_dir(project).name).send(text, model=model or None)
+    return chat_for(project_dir(project).name).send(text, model=model or None, context=_stage_label(project))
+
+
+def _stage_label(project: str) -> str | None:
+    from ..stages import label
+    try:
+        return label(project_dir(project))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 @app.post("/api/p/{project}/chat/stop")
@@ -193,7 +214,7 @@ def approve(project: str, allow_paid: bool = Body(False, embed=True), x_stepcut_
 
 @app.post("/api/p/{project}/record")
 def record(project: str, allow_paid: bool = Body(False), recorder: str = Body("screen"), hidden: bool = Body(False),
-           x_stepcut_token: str | None = Header(None)):
+           fps: int = Body(30), x_stepcut_token: str | None = Header(None)):
     _human(x_stepcut_token)
     d = project_dir(project)
     st = approval_state(d)
@@ -203,8 +224,10 @@ def record(project: str, allow_paid: bool = Body(False), recorder: str = Body("s
         raise HTTPException(400, "paid steps were not approved")
     if recorder not in ("screen", "screencast"):
         raise HTTPException(400, "recorder must be screen or screencast")
+    if fps not in (30, 60):
+        raise HTTPException(400, "fps must be 30 or 60")
     return start_job("run", core.record_job, exclusive=True, d=d, allow_paid=allow_paid, recorder=recorder,
-                     hidden=hidden)
+                     hidden=hidden, fps=fps)
 
 
 @app.get("/api/jobs")
@@ -252,7 +275,18 @@ def comment(run: str, t: float = Body(...), text: str = Body(...), project: str 
     run_dir(run)
     msg = (f"[영상 코멘트] run `{run}`, 최종 영상 {t:.1f}초 지점: {text}\n"
            f"get_frames(run=\"{run}\", at=[{t:.2f}])로 그 장면을 보고, 고칠 수 있으면 고친 뒤 render와 check까지 해 주세요.")
-    return chat_for(project_dir(project).name).send(msg, kind="comment", model=model or None)
+    return chat_for(project_dir(project).name).send(msg, kind="comment", model=model or None,
+                                                    context=_stage_label(project))
+
+
+@app.post("/api/runs/{run:path}/upload_kit")
+def make_upload_kit(run: str, open_folder: bool = Body(True, embed=True), x_stepcut_token: str | None = Header(None)):
+    _human(x_stepcut_token)
+    from ..stages import upload_kit
+    kit = upload_kit(run_dir(run))
+    if open_folder and os.name == "nt":
+        os.startfile(kit["folder"])  # noqa: S606  (local folder StepCut just wrote)
+    return kit
 
 
 # ------------------------------------------------------------------ lifecycle

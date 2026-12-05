@@ -20,3 +20,4 @@ demos/*/refs/
 demos/*/chat/
 demos/*/history/
 demos/*/.approval.json
+demos/*/.dryrun.json

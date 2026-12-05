@@ -25,6 +25,9 @@ PREAMBLE = (
     "먼저 get_project로 brief, 시나리오, 참고 자료(references, style)를 보고, 참고 자료는 view_reference로 열어 보세요. "
     "계획을 바꾸면 set_feature / write_scenario로 저장하고 dry_run으로 확인한 뒤 결과를 짧게 알려 주세요. "
     "녹화 뒤의 수정 요청에는 get_frames로 그 장면을 보고 set_caption / edit_step / set_global → render → check 순서로 고칩니다. "
+    "편집으로 고칠 수 없으면(장면이 빠짐, 화면이 잘못 찍힘) '다시 녹화가 필요합니다'라고 이유와 함께 말하고, "
+    "시나리오를 바꿔야 하는지(②로) 같은 시나리오로 다시 찍으면 되는지(④로) 분명히 적어 주세요. "
+    "UI는 6단계(①무엇을 보여 줄까 ②어떻게 찍을까 ③시험 실행 ④승인하고 녹화 ⑤다듬기 ⑥완성)로 나뉘고, 매 메시지 앞에 사람이 보고 있는 단계가 붙습니다. "
     "답은 한국어로, 짧게, 무엇을 바꿨는지와 사람이 정할 것을 분명히 적어 주세요.\n\n"
 )
 
@@ -97,7 +100,7 @@ class Chat:
             (self.dir / n).unlink(missing_ok=True)
 
     # ---- turns
-    def send(self, text: str, kind: str = "user", model: str | None = None) -> dict:
+    def send(self, text: str, kind: str = "user", model: str | None = None, context: str | None = None) -> dict:
         with self.lock:
             if self.live and self.live.get("running"):
                 return {"ok": False, "error": "agent is still answering"}
@@ -107,15 +110,15 @@ class Chat:
                           "at": datetime.now().isoformat(timespec="seconds")})
             self.live = {"running": True, "text": "", "tools": [], "started": time.time(), "error": None,
                          "model_id": use}
-            threading.Thread(target=self._turn, args=(text, first, use), daemon=True).start()
+            threading.Thread(target=self._turn, args=(text, first, use, context), daemon=True).start()
             return {"ok": True}
 
-    def _turn(self, text: str, first: bool, model: str) -> None:
+    def _turn(self, text: str, first: bool, model: str, context: str | None = None) -> None:
         live = self.live
         try:
             cid = self.chat_id or self._new_chat()
             prompt = (PREAMBLE.format(project=self.project) if first else
-                      f"[StepCut UI · {self.project}] ") + text
+                      f"[StepCut UI · {self.project}] ") + (f"[지금 단계: {context}] " if context else "") + text
             cmd = [_exe(), "-p", "--output-format", "stream-json", "--stream-partial-output", "--trust",
                    "--approve-mcps", "--workspace", str(ROOT), "--resume", cid, "--model", model]
             cmd.append(prompt)

@@ -238,8 +238,15 @@ def check(run_dir: Path, video: Path | None = None) -> dict:
             warnings.append(f"frozen picture for 6s+ from {m[1]}s")
     else:
         notes.append("no render yet: black/frozen frame check skipped")
-    return {"ok": not errors, "errors": errors, "warnings": warnings, "notes": notes,
-            "final_seconds": pl["final_seconds"], "coverage": coverage, "checked_video": str(video) if video else None}
+    res = {"ok": not errors, "errors": errors, "warnings": warnings, "notes": notes,
+           "final_seconds": pl["final_seconds"], "coverage": coverage, "checked_video": str(video) if video else None}
+    if video:  # remembered for the step bar: "checked after the last edit?"
+        import json
+        import time
+        out_dir.mkdir(exist_ok=True)
+        (out_dir / "check.json").write_text(json.dumps({**res, "checked_at": time.time()}, ensure_ascii=False, indent=2),
+                                            encoding="utf-8")
+    return res
 
 
 def frames(run_dir: Path, at: list[float] | None = None, step: str | None = None,
