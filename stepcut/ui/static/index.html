@@ -355,7 +355,7 @@ main.home #chat{display:none}
     <div id="chathead">
       <button id="chatToggle" class="icon ghost" title="채팅 접기/펴기"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3l5 5-5 5"/></svg></button>
       <div class="ttl"><div class="av ai">AI</div><span>에이전트</span></div>
-      <select id="model" title="이번 대화에 쓸 Cursor 모델"></select>
+      <select id="model" aria-label="에이전트 모델" title="이 대화에 쓸 에이전트: Claude Code 또는 Cursor 모델"></select>
     </div>
     <div id="msgs"></div>
     <div id="composer">
@@ -892,16 +892,21 @@ if (ls.get('stepcut-chat') === 'closed') $('#main').classList.add('nochat');
 
 async function loadModels() {
   const sel = $('#model');
-  sel.innerHTML = '<option value="">모델 불러오는 중…</option>';
+  // Claude Code is usable at once; the Cursor list can take a while to arrive
+  sel.innerHTML = '<option value="claude">Claude Code</option><option value="" disabled>Cursor 모델 불러오는 중…</option>';
+  const opt = (m, def) => `<option value="${esc(m.id)}">${m.id === def ? '기본 · ' : ''}${esc(m.name)}</option>`;
   try {
     const j = await api('/api/models');
-    const saved = ls.get('stepcut-model'), ids = new Set(j.models.map(m => m.id)), def = j.default;
-    const first = j.models.filter(m => m.id === def), rest = j.models.filter(m => m.id !== def);
-    sel.innerHTML = (first.length ? first : [{id: def, name: def}]).map(m => `<option value="${esc(m.id)}">기본 · ${esc(m.name)}</option>`).join('') + rest.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
-    sel.value = saved && (ids.has(saved) || saved === def) ? saved : def;
-  } catch (e) { sel.innerHTML = '<option value="">기본 모델</option>'; }
+    const def = j.default, saved = ls.get('stepcut-chat-model'), ids = new Set(j.models.map(m => m.id));
+    const cl = j.models.filter(m => m.engine === 'claude'), cu = j.models.filter(m => m.engine !== 'claude');
+    if (!ids.has(def)) (def === 'claude' || def.startsWith('claude:') ? cl : cu).unshift({id: def, name: def});
+    sel.innerHTML = (cl.length ? `<optgroup label="Claude">${cl.map(m => opt(m, def)).join('')}</optgroup>` : '')
+      + (cu.length ? `<optgroup label="Cursor">${cu.map(m => opt(m, def)).join('')}</optgroup>`
+                   : `<option value="" disabled>${j.error ? 'Cursor 모델을 불러오지 못했습니다' : 'Cursor 모델 없음'}</option>`);
+    sel.value = saved && ids.has(saved) ? saved : def;
+  } catch (e) { if (!sel.value) sel.value = 'claude'; }
 }
-$('#model').onchange = e => ls.set('stepcut-model', e.target.value);
+$('#model').onchange = e => ls.set('stepcut-chat-model', e.target.value);
 
 $('#newproj').onclick = () => { $('#npName').value = ''; $('#npTitle').value = ''; $('#npRepo').value = ''; $('#newDlg').showModal(); };
 $('#newDlg').addEventListener('close', async () => {

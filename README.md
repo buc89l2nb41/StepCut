@@ -79,7 +79,7 @@ copy .env.example .env   # CURSOR_API_KEY 채우기 (git에 들어가지 않음)
 
 - **자동 되돌림**: 시나리오를 고치면 ③~⑥이 저절로 '다시 필요'가 됩니다(시험 통과와 승인이 시나리오 지문에 묶여 있습니다).
 - **다시 녹화**: ⑤에서 편집으로 못 고치면 '같은 시나리오로 다시 녹화(④)' 또는 '시나리오 고치기(②)'로 돌아갑니다. 녹화는 늘 처음부터 끝까지 다시 찍고, 이전 녹화의 편집(자막·자르기·확대)은 같은 단계 id에 자동으로 옮겨집니다. 없어진 단계의 편집은 `edit.yaml`의 `carry_skipped`에 남습니다.
-- **채팅**: 오른쪽에 접을 수 있게 붙어 있고, 보내는 메시지마다 지금 단계가 에이전트에게 함께 전달됩니다. 단계마다 자주 쓰는 부탁이 버튼으로 나옵니다. 대화는 프로젝트마다 이어집니다 (`demos/<프로젝트>/chat/`).
+- **채팅**: 오른쪽에 접을 수 있게 붙어 있고, 위쪽 메뉴에서 Claude Code(기본)나 Cursor 모델을 고릅니다 (아래 "모델"). 보내는 메시지마다 지금 단계가 에이전트에게 함께 전달됩니다. 단계마다 자주 쓰는 부탁이 버튼으로 나옵니다. 대화는 프로젝트마다 이어집니다 (`demos/<프로젝트>/chat/`).
 - **유튜브 업로드 준비**: `out/upload/`에 영상, 제목, 설명, 한국어 자막(.srt), 썸네일을 모으고 그 폴더와 유튜브 업로드 페이지를 엽니다. 올리기는 사람이 합니다. 제목과 설명은 복사 버튼으로 붙여 넣습니다.
 - 승인과 녹화는 사람만 누를 수 있고, UI가 켜져 있는 동안 에이전트의 `run_scenario`는 거절됩니다. 에이전트는 `get_stage`로 지금 단계를 볼 수 있습니다.
 - 127.0.0.1에서만 열리고, 사람 전용 동작은 서버를 켤 때마다 새로 만드는 토큰이 있어야 합니다.
@@ -152,8 +152,11 @@ OBS를 뺀 뒤 자체 화면 녹화로 같은 시나리오를 찍은 결과(2026
 
 ## 모델
 
-- 에이전트: Cursor agent CLI + Cursor API. 기본 모델은 **`composer-2.5`**이고, StepCut이 매번 `--model`로 넘기므로 PC의 Cursor CLI 설정(`~/.cursor/cli-config.json`)과 상관없습니다.
+- 웹 UI 채팅: 입력창 위 메뉴에서 **Claude Code**(기본)와 Cursor 모델 중에서 고릅니다. 고른 값은 브라우저에 기억되고, 에이전트를 바꿔도 최근 대화를 넘겨 이어 갑니다.
+  - **Claude Code**: 이 PC에 로그인된 `claude.exe`(`~/.local/bin`, 그다음 Claude 데스크톱 앱에 딸린 것)를 부릅니다. `CLAUDE*`·`ANTHROPIC*` 환경 변수를 빼고 넘기므로 로그인한 요금제로만 돌고 유료 API 키는 쓰지 않습니다. 쓸 수 있는 도구는 `stepcut` MCP 도구와 파일 읽기(Read·Glob·Grep)뿐이고, `run_scenario`(녹화는 사람 버튼만), 셸, 파일 쓰기, 웹, `.env` 읽기는 막혀 있습니다. 모델은 Claude Code 기본값을 씁니다.
+  - **Cursor**: Cursor agent CLI + Cursor API. `.cursor/cli.json`이 같은 정도로 제한합니다.
+  - 기본값 바꾸기: `.env`에 `STEPCUT_CHAT_MODEL=<모델 id>` (`claude`, `claude:sonnet` 같은 Claude Code 모델 별칭, 또는 Cursor 모델 id)
+- `stepcut agent` 명령: Cursor agent CLI. 기본 모델은 **`composer-2.5`**이고, StepCut이 매번 `--model`로 넘기므로 PC의 Cursor CLI 설정(`~/.cursor/cli-config.json`)과 상관없습니다.
   - 기본값 바꾸기: `.env`에 `STEPCUT_AGENT_MODEL=<모델 id>` (`cursor-agent --list-models`로 목록 확인)
-  - 웹 UI: 채팅 입력창 옆 메뉴에서 대화마다 고를 수 있고, 고른 값은 브라우저에 기억됩니다. 모델을 바꿔도 대화는 이어집니다.
 - Claude Code에서도 같은 MCP 도구로 쓸 수 있습니다.
 - 이 도구는 Claude Code(`claude-opus-5-5`)로 만들었습니다.

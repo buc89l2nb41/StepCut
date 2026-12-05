@@ -17,11 +17,41 @@ RUNS = ROOT / "runs"
 
 
 DEFAULT_AGENT_MODEL = "composer-2.5"  # Cursor model used unless STEPCUT_AGENT_MODEL or the UI picks another
+CLAUDE = "claude"  # chat model id for the Claude Code signed in on this PC (its own default model)
+DEFAULT_CHAT_MODEL = CLAUDE  # what the UI chat uses unless STEPCUT_CHAT_MODEL or the menu picks another
 
 
 def agent_model(override: str | None = None) -> str:
+    """Cursor model for `stepcut agent`."""
     from .envfile import load_env
     return override or load_env(ROOT).get("STEPCUT_AGENT_MODEL") or DEFAULT_AGENT_MODEL
+
+
+def chat_model(override: str | None = None) -> str:
+    """Model for the UI chat: "claude" (Claude Code) or a Cursor model id."""
+    from .envfile import load_env
+    return override or load_env(ROOT).get("STEPCUT_CHAT_MODEL") or DEFAULT_CHAT_MODEL
+
+
+def is_claude(model: str | None) -> bool:
+    return bool(model) and (model == CLAUDE or model.startswith(CLAUDE + ":"))
+
+
+def find_claude() -> str | None:
+    """claude.exe signed in on this PC: ~/.local/bin, the Claude desktop app's copy, then PATH."""
+    import os
+    import re
+    import shutil
+    exe = "claude.exe" if os.name == "nt" else "claude"
+    found = [os.environ.get("STEPCUT_CLAUDE"), str(Path.home() / ".local" / "bin" / exe)]
+    app = Path(os.environ.get("APPDATA", "")) / "Claude" / "claude-code"  # comes with the Claude desktop app
+    if os.environ.get("APPDATA") and app.is_dir():
+        vers = sorted((v for v in app.iterdir() if re.fullmatch(r"\d+\.\d+\.\d+", v.name)),
+                      key=lambda v: tuple(int(x) for x in v.name.split(".")), reverse=True)
+        if vers:
+            found += [str(sub / exe) for sub in vers[0].iterdir()]
+    found.append(shutil.which("claude"))
+    return next((f for f in found if f and Path(f).is_file()), None)
 
 
 _MODELS: dict = {}
@@ -36,18 +66,23 @@ def cursor_models() -> list[dict]:
     if _MODELS.get("at", 0) > time.time() - 600:
         return _MODELS["items"]
     from .envfile import load_env
-    env = dict(os.environ)
+    env = {**os.environ, "NO_COLOR": "1"}
     key = load_env(ROOT).get("CURSOR_API_KEY")
     if key:
         env["CURSOR_API_KEY"] = key
     exe = shutil.which("cursor-agent") or shutil.which("cursor-agent.cmd")
-    out = subprocess.run([exe, "--list-models"], env=env, capture_output=True, text=True, encoding="utf-8",
-                         errors="replace", timeout=60).stdout if exe else ""
+    if not exe:
+        raise FileNotFoundError("cursor-agent is not on PATH")
+    res = subprocess.run([exe, "--list-models"], env=env, capture_output=True, text=True, encoding="utf-8",
+                         errors="replace", timeout=60, stdin=subprocess.DEVNULL)
+    out = re.sub(r"\x1b\[[0-9;]*m", "", res.stdout)  # colour codes appear when FORCE_COLOR is set
     items = []
     for line in out.splitlines():
         m = re.match(r"^\s*([A-Za-z0-9][\w.\-\[\]=,]*)\s+-\s+(.+?)\s*$", line)
         if m:
             items.append({"id": m[1], "name": m[2].replace("​", "").strip()})
+    if not items:  # not signed in, network: say why, and ask again next time
+        raise RuntimeError((res.stderr or res.stdout or f"cursor-agent exited {res.returncode}").strip()[-300:])
     _MODELS.update(at=time.time(), items=items)
     return items
 

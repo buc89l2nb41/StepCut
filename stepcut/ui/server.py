@@ -160,13 +160,18 @@ def chat_state(project: str):
 
 @app.get("/api/models")
 def models():
+    """Chat models: Claude Code (signed in on this PC) first, then the Cursor models."""
+    claude = [{"id": core.CLAUDE, "name": "Claude Code", "engine": "claude"}] if core.find_claude() else []
     try:
-        items = core.cursor_models()
+        items = [{**m, "engine": "cursor"} for m in core.cursor_models()]
     except Exception as exc:  # noqa: BLE001
         items, err = [], str(exc)
     else:
         err = None
-    return {"default": core.agent_model(), "models": items, "error": err}
+    default = core.chat_model()
+    if core.is_claude(default) and not claude and items:
+        default = core.agent_model()  # no Claude Code on this PC: fall back to the Cursor default
+    return {"default": default, "models": claude + items, "error": err, "claude": bool(claude)}
 
 
 @app.post("/api/p/{project}/chat")
