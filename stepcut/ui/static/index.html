@@ -1700,7 +1700,9 @@ async function pollJob() {
   js.innerHTML = j.state === 'running' ? `<span class="statpill job"><span class="spin" style="width:11px;height:11px;border-width:2px"></span>${esc(JOBNAME[j.kind] || j.kind)} ${fmt(j.elapsed_s)}</span>` : '';
   if (j.state === 'running') return;
   S.lastJob = j; S.job = null; S.jobState = null;
-  toast(`${JOBNAME[j.kind] || j.kind}${j.state === 'done' ? '이 끝났습니다' : ' 실패: ' + (j.error || '')}`, j.state === 'done' ? 'ok' : 'err');
+  const jn = JOBNAME[j.kind] || j.kind, last = jn.charCodeAt(jn.length - 1);
+  const ga = last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 === 0 ? '가' : '이';  // 받침 없으면 '가'
+  toast(`${jn}${j.state === 'done' ? ga + ' 끝났습니다' : ' 실패: ' + (j.error || '')}`, j.state === 'done' ? 'ok' : 'err');
   if (j.kind === 'run' && j.result && j.result.run) { S.run = j.result.run; S.runInfo = null; }
   S.follow = true; S.sig = null;
   await loadProjects(); await refresh();
