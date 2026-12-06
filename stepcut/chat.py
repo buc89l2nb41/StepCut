@@ -3,7 +3,7 @@
 Two engines, picked per message from the UI's model menu:
   claude  Claude Code signed in on this PC: `claude -p --output-format stream-json --resume <session>`.
           Runs on the signed-in plan only (no CLAUDE*/ANTHROPIC* variables are passed on), with the
-          stepcut MCP tools and read-only file tools; run_scenario, shell, edits and the web are off.
+          stepcut MCP tools and read-only file tools; shell, edits and the web are off.
   cursor  `cursor-agent -p --output-format stream-json --resume <chat id>`, limited by .cursor/cli.json.
 Each engine keeps its own conversation id; switching engines hands over the recent messages.
 History is kept in demos/<project>/chat/messages.jsonl.
@@ -37,7 +37,8 @@ PREAMBLE = (
     "set_caption / edit_step / set_global → render → check 순서로 고칩니다. "
     "장면 순서를 바꾸려면 set_order, 다른 녹화에서 더 잘 나온 장면을 쓰려면 step_takes로 찾은 뒤 edit_step(take_from=...)을 씁니다. 사람이 타임라인에서 컷을 직접 고쳤으면(get_run의 clips) 순서·길이는 set_clips로 고칩니다. "
     "이렇게도 고칠 수 없으면(어느 녹화에도 없는 장면, 화면이 잘못 찍힘) 이유를 말하고, 시나리오를 고쳐 다시 시험 실행과 녹화를 합니다. "
-    "녹화(run_scenario)는 사람이 시작을 누른 뒤에만 됩니다. 시작 전이면 UI의 승인·녹화 버튼을 눌러 달라고 합니다. "
+    "녹화: 시험 실행(dry_run)을 모두 통과한 시나리오는 run_scenario(recorder=screencast, hidden=true)로 사람 승인 없이 직접 녹화합니다. "
+    "돈이 드는 단계(paid)를 넣거나, 진짜 화면을 쓰는 녹화(recorder=screen, 데스크톱 앱, desktop:)는 사람의 시작 버튼이나 ④ 승인·녹화가 있어야 하니 그때는 눌러 달라고 합니다. "
     "dry_run은 보이지 않는 브라우저에서 돌아 화면을 가리지 않습니다. 참고 자료(references, style)는 view_reference로 봅니다. "
     "UI는 6단계(①무엇을 보여 줄까 ②어떻게 찍을까 ③시험 실행 ④승인하고 녹화 ⑤다듬기 ⑥완성)로 진행 상황을 보여 주고, 매 메시지 앞에 사람이 보고 있는 단계가 붙습니다. "
     "답은 한국어로, 짧게, 무엇을 바꿨는지와 사람이 정할 것을 분명히 적어 주세요.\n\n"
@@ -65,8 +66,7 @@ def _claude_exe() -> str:
 
 
 CLAUDE_TOOLS = ["Read", "Glob", "Grep"]
-CLAUDE_DENY = ["mcp__stepcut__run_scenario",  # recording starts only from the human's button
-               "Read(**/.env)", "Read(**/.env.*)", "Read(//**/.env)", "Read(//**/.env.*)"]
+CLAUDE_DENY = ["Read(**/.env)", "Read(**/.env.*)", "Read(//**/.env)", "Read(//**/.env.*)"]
 
 
 def _kill(proc: subprocess.Popen) -> None:

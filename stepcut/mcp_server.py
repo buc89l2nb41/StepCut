@@ -25,9 +25,12 @@ mcp = MCPServer(
     "stepcut",
     instructions=(
         "StepCut records portfolio demo videos of local projects and edits them from a timestamped step log. "
-        "Typical flow: get_project -> write_scenario -> dry_run (fix selectors) -> ask the human to approve -> "
-        "run_scenario (poll get_job) -> get_run / get_frames -> set_caption / edit_step / set_global -> "
-        "render -> check. Captions are polite Korean (~합니다). Never call paid steps without approval. "
+        "Typical flow: get_project -> write_scenario -> dry_run (fix selectors until every step passes) -> "
+        "run_scenario(recorder=screencast, hidden=true) (poll get_job) -> get_run / get_frames -> "
+        "set_caption / edit_step / set_global -> render -> check. A hidden screencast of a scenario that "
+        "passed dry_run needs no approval; paid steps and real-screen recordings (recorder=screen, desktop "
+        "apps) need the human's approval. Captions are polite Korean (~합니다). "
+        "Never call paid steps without approval. "
         "Before asking for a new recording, try the edit: set_order changes the scene order, and "
         "edit_step(take_from=...) reuses a step from another take (step_takes lists them)."
     ),
@@ -165,7 +168,10 @@ def write_scenario(project: str, scenario_yaml: str) -> dict:
         (d / "history" / f"scenario-{stamp}.yaml").write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
     p.write_text(scenario_yaml, encoding="utf-8")
     return {"ok": True, "steps": len(data["steps"]), **approval_state(d),
-            "next": "dry_run, then ask the human to run: python -m stepcut approve demos/" + d.name}
+            "next": "dry_run until every step passes, then run_scenario(recorder=screencast, hidden=true) "
+                    "yourself. Paid steps or the real screen (recorder=screen, desktop:) need the human: "
+                    + ("their start already allows the scenario that passes" if auto_grant(d) else
+                       "python -m stepcut approve demos/" + d.name)}
 
 
 # ------------------------------------------------------------------ jobs
@@ -194,31 +200,48 @@ def dry_run(project: str) -> dict:
 @mcp.tool()
 @_safe
 def run_scenario(project: str, allow_paid: bool = False, recorder: str = "screen", hidden: bool = False) -> dict:
-    """Record the approved scenario (retries failed takes), render a preview and check it.
+    """Record the scenario (retries failed takes), render a preview and check it.
     recorder: "screen" (ffmpeg screen capture, full screen app) or "screencast" (browser frames;
     with hidden=true the browser is not shown, so the human's screen stays free).
-    Requires the human approval of this exact scenario, or the human's start (propose_plan ->
-    start button), which approves the current scenario by itself. Returns a job id; wait with get_job."""
+    A hidden screencast (recorder=screencast, hidden=true) of a scenario that passed dry_run needs no
+    human approval: dry_run already ran the same steps in a hidden browser. Human approval (stepcut
+    approve, the UI's Approve button, or the start button of propose_plan) is still needed for paid
+    steps and for recordings that use the real screen (recorder=screen, or a scenario with desktop:).
+    Returns a job id; wait with get_job."""
+    from .stages import dry_state
     d = _project_dir(project)
     grant = auto_grant(d)
-    if grant:  # the human pressed start on the plan: approve what passed the test run, paid only if allowed
-        from .stages import dry_state
+    quiet = recorder == "screencast" and bool(hidden) and not _uses_screen(d)
+    if grant or quiet:
         if not dry_state(d)["passed"]:
             return _err("run dry_run on the current scenario until every step passes, then record")
+    if grant:  # the human pressed start on the plan: approve what passed the test run, paid only if allowed
         allow_paid = allow_paid and grant["allow_paid"]
         if not approval_state(d)["approved"] or (allow_paid and not approval_state(d).get("allow_paid")):
             approve(d, allow_paid=grant["allow_paid"], by="auto (human start in UI)")
-    elif ui_active():
-        return _err("In the StepCut UI the human starts recording with the Record button, or with the start "
-                    "button of a plan (propose_plan). Tell them the plan is ready and ask them to press it.")
+    elif quiet and not allow_paid:
+        return start_job("run", record_job, exclusive=True, d=d, allow_paid=False, recorder=recorder, hidden=True)
+    elif ui_active() and not approval_state(d)["approved"]:
+        return _err("This recording needs the human: paid steps or the real screen. In the StepCut UI they "
+                    "start it with the Record button, or with the start button of a plan (propose_plan). "
+                    "Tell them it is ready and ask them to press it.")
     st = approval_state(d)
     if not st["approved"]:
         why = "changed since approval" if st.get("stale") else "not approved"
-        return _err(f"scenario {why}. Ask the human to run: python -m stepcut approve demos/{d.name}")
+        return _err(f"scenario {why}; paid steps and real-screen recordings need the human. Ask them to run: "
+                    f"python -m stepcut approve demos/{d.name}" + (" --allow-paid" if allow_paid else ""))
     if allow_paid and not st.get("allow_paid"):
         return _err(f"paid steps need: python -m stepcut approve demos/{d.name} --allow-paid")
     return start_job("run", record_job, exclusive=True, d=d, allow_paid=allow_paid, recorder=recorder,
                      hidden=bool(hidden))
+
+
+def _uses_screen(d: Path) -> bool:
+    """The scenario records the real screen beside the browser (desktop:), so it is not a hidden run."""
+    try:
+        return bool((yamlio.load_file(d / "scenario.yaml") or {}).get("desktop"))
+    except Exception:
+        return True
 
 
 @mcp.tool()
