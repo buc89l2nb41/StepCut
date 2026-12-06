@@ -18,6 +18,7 @@ Do not click the screen, do not drive DaVinci Resolve or any editor, do not edit
 5. `run_scenario(project)` and poll `get_job`. It records the screen (StepCut's own recorder, no OBS), retries failed takes, renders a preview and runs `check`.
 6. Review: `get_run`, `get_frames(run, step=...)` for each step, `check(run)`. Fix with `set_caption`, `edit_step` (trim / drop / speed / zoom), `set_global` (wait mode, intro/outro text, subtitle size). `undo` if a change is worse.
    - Scene order: `set_order(run, [step ids])`. A step that came out badly: `step_takes(run, step)` lists other takes that have it, `edit_step(run, step, take_from=<run>)` uses that footage. Try these before asking for a new recording.
+   - Exact cuts ("cut 2 seconds here", "remove this part"): `set_clips(run, [{in, out, speed?, from?}, ...])`, source seconds in video order (get_run shows the current list once the human has edited the timeline). While clips are set, order / drop / trim / wait are ignored; `set_clips(run, None)` goes back to the automatic cut.
 7. `render(run)` again, `check(run)` until there are no errors (length in range, every `must_show` shown, no failed steps). Then `render(run, quality="final")`.
 8. Report to the human: final MP4 path, length, takes / retakes, sync offset, coverage, anything you could not fix, and the items under `avoid` they should check by eye.
 

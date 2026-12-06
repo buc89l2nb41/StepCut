@@ -23,7 +23,7 @@ p{font-size:46px;margin:34px 0 0;color:#c9ccd3;line-height:1.45;max-width:1450px
 </style></head><body><div class="wrap">%s</div><div class="bar"></div></body></html>"""
 
 
-# style: band (portfolio): picture on top, one caption line in a dark band below, quiet cards.
+# style: band (portfolio): quiet dark cards that fade in and out (captions sit on the picture as usual).
 BAND_CARD_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;width:%(w)dpx;height:%(h)dpx;background:#0d1117;overflow:hidden;font-family:'Malgun Gothic',sans-serif}
 h1{position:absolute;left:10.5%%;top:39.5%%;margin:0;font-size:%(t)dpx;line-height:1;font-weight:700;color:#f0f0f0;transform:translateY(-12%%)}
@@ -73,7 +73,15 @@ def _ass_time(sec: float) -> str:
     return f"{h}:{m:02}:{s:02}.{cs:02}"
 
 
+def caption_wrap(sub: dict, w: int) -> float:
+    """Widest a caption line may be before it wraps, in video pixels: subtitles.width (part of the width) or w-440."""
+    part = sub.get("width")
+    return max(120.0, min(float(w), float(part) * w)) if part else float(w - 440)
+
+
 def write_ass(captions: list[dict], frame: Fraction, sub: dict, w: int, h: int, path: Path) -> None:
+    wrap = caption_wrap(sub, w)
+    mg = round((w - wrap) / 2)
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {w}
@@ -83,44 +91,36 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{sub.get('font', 'Malgun Gothic')},{sub.get('size', 46)},&H00FFFFFF,&H00FFFFFF,&H64000000,&H64000000,1,0,0,0,100,100,0,0,3,14,0,2,220,220,{sub.get('margin', 54)},1
+Style: Default,{sub.get('font', 'Malgun Gothic')},{sub.get('size', 46)},&H00FFFFFF,&H00FFFFFF,&H64000000,&H64000000,1,0,0,0,100,100,0,0,3,14,0,2,{mg},{mg},{sub.get('margin', 54)},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+    size = float(sub.get("size", 46))
+
+    def pos(c):
+        # a caption moved near an edge is pushed in so its whole box stays on the picture (libass would let
+        # it run off); the box width is estimated from the text, as there is no font measuring here
+        x, y = c["pos"][0] * w, c["pos"][1] * h
+        bw, bh = _caption_box(c["text"], size, wrap)
+        x = min(max(x, min(bw / 2, w / 2)), max(w - bw / 2, w / 2))
+        y = min(max(y, min(bh - 14, h)), h + 14)
+        return f"{{\\an2\\pos({x:.0f},{y:.0f})}}"
     lines = [f"Dialogue: 0,{_ass_time(float(c['start'] * frame))},{_ass_time(float(c['end'] * frame))},Default,,0,0,0,,"
-             + (f"{{\\an2\\pos({c['pos'][0] * w:.0f},{c['pos'][1] * h:.0f})}}" if c.get("pos") else "")
+             + (pos(c) if c.get("pos") else "")
              + c["text"].replace("\n", "\\N") for c in captions]
     path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8-sig")
 
 
-def write_band_ass(captions: list[dict], frame: Fraction, sub: dict, w: int, pic_h: int, band: int, path: Path) -> None:
-    """Captions left-aligned in the band under the picture, each with a short accent bar."""
-    h = pic_h + band
-    size = int(sub.get("size", round(h * .038)))
-    head = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: {w}
-PlayResY: {h}
-WrapStyle: 2
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Band,{sub.get('font', 'Malgun Gothic')},{size},&H00F8F3F0,&H00F8F3F0,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,4,0,0,0,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    mid = pic_h + band / 2
-    bar_h = max(8, band - 56)
-    lines = []
-    for c in captions:
-        a, b = _ass_time(float(c["start"] * frame)), _ass_time(float(c["end"] * frame))
-        lines.append(f"Dialogue: 0,{a},{b},Band,,0,0,0,,{{\\an4\\pos(68,{mid:.0f})}}" + c["text"].replace("\n", " "))
-        lines.append(f"Dialogue: 0,{a},{b},Band,,0,0,0,,{{\\an7\\pos(40,{mid - bar_h / 2:.0f})\\c&HFF5B2F&\\p1}}"
-                     f"m 0 0 l 6 0 6 {bar_h} 0 {bar_h}{{\\p0}}")
-    path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8-sig")
+def _caption_box(text: str, size: float, wrap: float) -> tuple[float, float]:
+    """Rough width and height of a caption box in video pixels (bold Malgun Gothic, 14 px box padding)."""
+    em = size * 0.75  # ASS font size is the line height
+    widest, rows = 0.0, 0
+    for line in text.split("\n"):
+        tw = sum(.28 if ch == " " else .92 if ord(ch) > 0x2E80 else .62 if ch.isupper() else .52 for ch in line) * em
+        n = max(1, -(-tw // wrap))  # wrapped rows
+        widest, rows = max(widest, min(tw, wrap)), rows + int(n)
+    return widest + 28, rows * size + 28
 
 
 def mosaic_graph(src: str, mosaics: list[dict], dst: str) -> list[str]:
@@ -215,14 +215,8 @@ def render(run_dir: Path, quality: str = "preview", log=print) -> dict:
         z, x, y = zx
         main += f",zoompan=z='{z}':x='{x}':y='{y}':d=1:s={w}x{h}:fps={fps_s}"
     style = g.get("style", "")
-    band = int(g["subtitles"].get("band", round(w * 88 / 1920))) if style == "band" else 0
-    if band:
-        main += f",pad={w}:{h + band}:0:0:color=0x0d1117"
     if g["subtitles"].get("burn", True) and pl["captions"]:
-        if band:
-            write_band_ass(pl["captions"], fr, g["subtitles"], w, h, band, out_dir / "main.ass")
-        else:
-            write_ass(pl["captions"], fr, g["subtitles"], w, h, out_dir / "main.ass")
+        write_ass(pl["captions"], fr, g["subtitles"], w, h, out_dir / "main.ass")
         main += ",ass=out/main.ass"
     main_s = pl["main_seconds"]
     main += f",fade=t=in:st=0:d=0.3,fade=t=out:st={_f(max(0, main_s - 0.3))}:d=0.3,setsar=1[main]"
@@ -233,13 +227,13 @@ def render(run_dir: Path, quality: str = "preview", log=print) -> dict:
         spec = pl[kind]
         if not spec:
             continue
-        png = render_card(kind, spec, out_dir / f"{kind}.png", (w, h + band), style)
+        png = render_card(kind, spec, out_dir / f"{kind}.png", (w, h), style)
         sec = float(spec["seconds"])
         inputs += ["-loop", "1", "-framerate", fps_s, "-t", _f(sec), "-i", str(png)]
         fade = f"fade=t=out:st={_f(sec - 0.35)}:d=0.35" if kind == "intro" else "fade=t=in:st=0:d=0.35"
         if style == "band":  # fade in and out of black on both cards
             fade = f"fade=t=in:st=0:d=0.3,fade=t=out:st={_f(sec - 0.33)}:d=0.33"
-        graph.append(f"[{n}:v]scale={w}:{h + band},fps={fps_s},format=yuv420p,{fade},setsar=1[{kind}]")
+        graph.append(f"[{n}:v]scale={w}:{h},fps={fps_s},format=yuv420p,{fade},setsar=1[{kind}]")
         order.append(kind)
         n += 1
     seq = (["intro"] if "intro" in order else []) + ["main"] + (["outro"] if "outro" in order else [])

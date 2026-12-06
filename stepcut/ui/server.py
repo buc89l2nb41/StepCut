@@ -376,11 +376,10 @@ def live_plan(run: str):
     from ..render import card_html
     steps = get_run(run)["steps"]
     style = g.get("style", "")
-    band = int(g["subtitles"].get("band", round(info["width"] * 88 / 1920))) if style == "band" else 0
     cards = {}
     for kind in ("intro", "outro"):
         if pl[kind]:
-            page, (vw, vh) = card_html(pl[kind], (info["width"], info["height"] + band), style)
+            page, (vw, vh) = card_html(pl[kind], (info["width"], info["height"]), style)
             cards[kind] = {"html": page, "w": vw, "h": vh, "fade": style == "band"}
     return {
         "w": info["width"], "h": info["height"], "fps": fps,
@@ -395,8 +394,75 @@ def live_plan(run: str):
         "steps": [{"id": st["id"], "caption": st["caption"], "output": st["output"], "from": st["from"],
                    "override": st["override"] or {}, "feature": st["feature"], "ok": st["ok"],
                    "source": st["source"]} for st in steps],
-        "order": pl["order"], "band": band, "cards": cards,
+        "order": pl["order"], "cards": cards,
+        # the hand-made cut list is on; refs say which recording each source is ("" = this one)
+        "clips_mode": pl["clips"], "source_refs": [_ref(run, x["run"]) for x in srcs],
+        "durations": [_duration(x["video"]) for x in srcs],
+        "strips": [_strip_info(run, k, x) for k, x in enumerate(srcs)],
     }
+
+
+def _ref(run: str, run_path: str) -> str:
+    d = Path(run_path).resolve()
+    return "" if d == run_dir(run).resolve() else f"{d.parent.name}/{d.name}"
+
+
+_DUR: dict[str, float] = {}
+
+
+def _duration(video: str) -> float:
+    if video not in _DUR:
+        from ..edit import probe
+        _DUR[video] = float(probe(Path(video))["duration"] or 0)
+    return _DUR[video]
+
+
+STRIP_W = 160
+
+
+def _strip_info(run: str, k: int, src: dict) -> dict:
+    """A filmstrip of one source: one small frame every `every` seconds, side by side in one image."""
+    import math
+    dur = _duration(src["video"])
+    every = max(1, math.ceil(dur / 400))
+    return {"url": f"/api/runs/{run}/strip/{k}", "every": every, "w": STRIP_W,
+            "h": round(STRIP_W * src["height"] / max(1, src["width"])), "n": max(1, math.ceil(dur / every))}
+
+
+@app.get("/api/runs/{run:path}/strip/{k}")
+def strip(run: str, k: int):
+    """Filmstrip image for the timeline (made once per recording, kept in its thumbs/)."""
+    import subprocess
+    import imageio_ffmpeg
+    pl, _ = _live_plan(run)
+    if not 0 <= k < len(pl["sources"]):
+        raise HTTPException(404)
+    src = pl["sources"][k]
+    video = Path(src["video"]).resolve()
+    if RUNS.resolve() not in video.parents or not video.is_file():
+        raise HTTPException(404)
+    info = _strip_info(run, k, src)
+    out = Path(src["run"]) / "thumbs" / f"strip-{info['every']}.jpg"
+    if not out.exists():
+        out.parent.mkdir(exist_ok=True)
+        tmp = out.with_suffix(f".{secrets.token_hex(3)}.jpg")
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
+                        "-vf", f"fps=1/{info['every']},scale={STRIP_W}:{info['h']},tile={info['n']}x1",
+                        "-frames:v", "1", "-q:v", "6", str(tmp)], check=True)
+        os.replace(tmp, out)
+    return FileResponse(out, headers={"Cache-Control": "max-age=3600"})
+
+
+@app.post("/api/runs/{run:path}/clips")
+def save_clips(run: str, clips: list[dict] | None = Body(None, embed=True), x_stepcut_token: str | None = Header(None)):
+    """The cut list from the editor's timeline (null = back to the automatic cut). Answers with the
+    new plan (captions and zoom follow the new cut) and a fresh check."""
+    _human(x_stepcut_token)
+    from ..mcp_server import check, set_clips
+    res = set_clips(run, clips)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "edit failed"))
+    return {"ok": True, "changed": res.get("changed"), "plan": live_plan(run), "check": check(run)}
 
 
 @app.get("/api/runs/{run:path}/source/{k}")
@@ -415,9 +481,13 @@ def source_video(run: str, k: int):
 def direct_edit(run: str, op: str = Body(...), step: str | None = Body(None), text: str | None = Body(None),
                 pos: list[float] | None = Body(None), trim_head: float | None = Body(None),
                 trim_tail: float | None = Body(None), drop: bool | None = Body(None),
-                order: list[str] | None = Body(None), x_stepcut_token: str | None = Header(None)):
+                order: list[str] | None = Body(None), size: int | None = Body(None),
+                width: float | None = Body(None),
+                x_stepcut_token: str | None = Header(None)):
     """Edits the human makes by hand in the editor (same history and undo as the agent's edits).
-    op: caption (text) | caption_pos (pos, [] = default; step omitted = every caption) | trim | drop | order.
+    op: caption (text) | caption_pos (pos, [] = default; step omitted = every caption) | caption_size (size,
+    the caption font size in video pixels) | caption_width (width, 0.2-1 of the picture a line may fill before
+    it wraps) | trim | drop | order.
     Answers with a fresh check, so the step bar knows the edit was checked."""
     _human(x_stepcut_token)
     from ..mcp_server import check, edit_step, set_caption, set_order
@@ -437,6 +507,12 @@ def direct_edit(run: str, op: str = Body(...), step: str | None = Body(None), te
                 data["global"].setdefault("subtitles", {})["pos"] = gpos
                 return f"every caption at {gpos}" if gpos else "captions back to the default place"
             res = _edit_change(run, "caption_pos_all", {"pos": gpos}, every)
+    elif op == "caption_size" and size is not None:
+        from ..mcp_server import set_global
+        res = set_global(run, "subtitles.size", max(20, min(120, int(size))))
+    elif op == "caption_width" and width is not None:
+        from ..mcp_server import set_global
+        res = set_global(run, "subtitles.width", round(max(0.2, min(1.0, float(width))), 3))
     elif op == "trim" and step:
         res = edit_step(run, step, trim_head=None if trim_head is None else max(0.0, round(trim_head, 2)),
                         trim_tail=None if trim_tail is None else max(0.0, round(trim_tail, 2)))

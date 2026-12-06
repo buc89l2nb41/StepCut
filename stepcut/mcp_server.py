@@ -282,7 +282,8 @@ def get_run(run: str) -> dict:
                       "output": [round(pl["intro_seconds"] + rng[0] / fps, 2), round(pl["intro_seconds"] + rng[1] / fps, 2)] if rng else None,
                       "caption": caps.get(s["id"], ""), "override": over.get(s["id"]),
                       "from": pl["taken_from"].get(s["id"])})
-    return {"run": run, "steps": steps, "order": r["edit"].get("order"), "global": r["edit"].get("global"), "features": pl["features"],
+    return {"run": run, "steps": steps, "order": r["edit"].get("order"), "clips": r["edit"].get("clips"),
+            "global": r["edit"].get("global"), "features": pl["features"],
             "sync": pl["sync"], "final_seconds": pl["final_seconds"], "intro_seconds": pl["intro_seconds"],
             "zoom_groups": len(pl["zoom_groups"])}
 
@@ -322,6 +323,49 @@ def _edit_change(run: str, tool: str, args: dict, change) -> dict:
         f.write(json.dumps({"at": datetime.now().isoformat(timespec="seconds"), "tool": tool, "args": args,
                             "before": before}, ensure_ascii=False) + "\n")
     return {"ok": True, "changed": msg, "next": "render(run) to see it"}
+
+
+def _clips_note(run: str, res: dict, relevant: bool = True) -> dict:
+    """Order / drop / trim / speed / from do nothing while a hand-made cut list is on."""
+    from .edit import load_edit
+    if relevant and res.get("ok") and load_edit(_run_dir(run)).get("clips"):
+        res["note"] = ("this run has a hand-made cut list (clips): order, drop, trim, speed, wait and from "
+                       "are ignored until set_clips(run, None). Edit the clips instead.")
+    return res
+
+
+@mcp.tool()
+@_safe
+def set_clips(run: str, clips: list[dict] | None) -> dict:
+    """Hand-made cut list, like an editor timeline: [{in, out, speed?, from?}, ...] in source seconds of
+    this recording (or of `from`, another take), in video order. Replaces the automatic cut (order, drop,
+    trim, wait); captions, zoom and feature coverage still follow the steps. None goes back to the
+    automatic cut. get_run shows the current list; the web editor writes the same list."""
+    if clips is not None:
+        clean = []
+        for c in clips:
+            a, b = float(c["in"]), float(c["out"])
+            if b - a < 0.02:
+                continue
+            x = {"in": round(a, 3), "out": round(b, 3)}
+            if c.get("speed") and float(c["speed"]) != 1.0:
+                x["speed"] = round(float(c["speed"]), 3)
+            if c.get("from"):
+                from .edit import borrowed_run
+                borrowed_run(_run_dir(run), str(c["from"]))
+                x["from"] = str(c["from"])
+            clean.append(x)
+        if not clean:
+            return _err("a cut list needs at least one clip")
+        clips = clean
+
+    def ch(data):
+        if clips is None:
+            data.pop("clips", None)
+            return "automatic cut"
+        data["clips"] = clips
+        return f"{len(clips)} clips, {sum((c['out'] - c['in']) / c.get('speed', 1) for c in clips):.1f}s"
+    return _edit_change(run, "set_clips", {"clips": len(clips) if clips else None}, ch)
 
 
 def _step_ids(run: str) -> set[str]:
@@ -388,7 +432,9 @@ def edit_step(run: str, step: str, drop: bool | None = None, trim_head: float | 
         if not cur:
             data["steps"].pop(step)
         return f"{step}: {vals}" + (f", from {take_from or 'this recording'}" if take_from is not None else "")
-    return _edit_change(run, "edit_step", {"step": step, **vals, "take_from": take_from, "reset": reset}, ch)
+    cut_keys = {"drop", "trim_head", "trim_tail", "speed"} & set(vals) or take_from is not None
+    return _clips_note(run, _edit_change(run, "edit_step", {"step": step, **vals, "take_from": take_from, "reset": reset}, ch),
+                       bool(cut_keys))
 
 
 @mcp.tool()
@@ -407,7 +453,7 @@ def set_order(run: str, order: list[str]) -> dict:
         else:
             data.pop("order", None)
         return f"order = {data.get('order', 'as recorded')}"
-    return _edit_change(run, "set_order", {"order": order}, ch)
+    return _clips_note(run, _edit_change(run, "set_order", {"order": order}, ch))
 
 
 @mcp.tool()

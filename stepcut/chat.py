@@ -35,7 +35,7 @@ PREAMBLE = (
     "render(quality=final). 유료를 허락받지 않았으면 paid: true 단계는 저절로 빠집니다. 끝나면 길이, 검사 결과, 사람이 눈으로 볼 것을 짧게 알립니다. "
     "[수정 부탁] 메시지 앞에 [영상 위치: ...]가 붙어 있으면 사람이 말하는 '여기'는 그 지점입니다. get_frames로 그 장면을 보고 "
     "set_caption / edit_step / set_global → render → check 순서로 고칩니다. "
-    "장면 순서를 바꾸려면 set_order, 다른 녹화에서 더 잘 나온 장면을 쓰려면 step_takes로 찾은 뒤 edit_step(take_from=...)을 씁니다. "
+    "장면 순서를 바꾸려면 set_order, 다른 녹화에서 더 잘 나온 장면을 쓰려면 step_takes로 찾은 뒤 edit_step(take_from=...)을 씁니다. 사람이 타임라인에서 컷을 직접 고쳤으면(get_run의 clips) 순서·길이는 set_clips로 고칩니다. "
     "이렇게도 고칠 수 없으면(어느 녹화에도 없는 장면, 화면이 잘못 찍힘) 이유를 말하고, 시나리오를 고쳐 다시 시험 실행과 녹화를 합니다. "
     "녹화(run_scenario)는 사람이 시작을 누른 뒤에만 됩니다. 시작 전이면 UI의 승인·녹화 버튼을 눌러 달라고 합니다. "
     "dry_run은 보이지 않는 브라우저에서 돌아 화면을 가리지 않습니다. 참고 자료(references, style)는 view_reference로 봅니다. "

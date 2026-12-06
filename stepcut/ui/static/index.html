@@ -203,12 +203,15 @@ video{width:100%;display:block;max-height:460px;background:#000}
 .lv-zoom video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:0}
 .lv-zoom video.on{opacity:1}
 .lv-mos{position:absolute;display:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(128,128,128,.15)}
-.lv-cap{position:absolute;display:none;transform:translate(-50%,-100%);background:rgba(0,0,0,.6);color:#fff;font-weight:700;line-height:1.3;text-align:center;border-radius:6px;white-space:pre-wrap;cursor:move;outline:none;z-index:2}
+.lv-cap::before,.lv-cap::after{content:'';position:absolute;top:18%;bottom:18%;width:4px;border-radius:2px;background:#fff;opacity:0;transition:opacity .12s;cursor:ew-resize}
+.lv-cap::before{left:-2px}.lv-cap::after{right:-2px}
+.lv-cap:hover::before,.lv-cap:hover::after,.lv-cap.rs::before,.lv-cap.rs::after{opacity:.85}
+.lv-cap.edge{cursor:ew-resize}
+.lv-capw{position:absolute;display:none;border:1px dashed rgba(255,255,255,.75);pointer-events:none;z-index:1}
+.lv-capw b{position:absolute;left:50%;top:-20px;transform:translateX(-50%);font-size:11px;font-weight:600;color:#fff;background:rgba(0,0,0,.75);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.lv-cap{position:absolute;display:none;transform:translate(-50%,-100%);background:rgba(0,0,0,.6);color:#fff;font-weight:700;line-height:1.3;text-align:center;border-radius:6px;white-space:pre-wrap;width:max-content;cursor:move;outline:none;z-index:2}
 .lv-cap:hover{box-shadow:0 0 0 2px rgba(255,255,255,.55)}
 .lv-cap.editing{cursor:text;box-shadow:0 0 0 2px var(--accent);background:rgba(0,0,0,.85)}
-.lv-band{position:relative;background:#0e1014;display:flex;align-items:center}
-.lv-band i{position:absolute;top:50%;transform:translateY(-50%);min-width:2px;background:#2f5bff}
-.lv-cap.band{position:absolute;right:3%;top:50%;transform:translateY(-50%);background:none;text-align:left;border-radius:0;cursor:text;padding:0;color:#f2f3f5}
 .lv-card{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lv-card iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;display:none;pointer-events:none;background:#000}
 .lv-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .2s}
@@ -216,25 +219,59 @@ video{width:100%;display:block;max-height:460px;background:#000}
 .lv-ctl .sp{flex:1}
 .lv-time{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--dim);white-space:nowrap}
 .lv-tip{font-size:11.5px}
-.lv-tl{position:relative;margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:5px 0;cursor:pointer;user-select:none;touch-action:none}
-.lv-row{position:relative;height:34px}
-.lv-caps{height:24px;margin-top:4px}
-.lv-scenes .blk{position:absolute;top:0;bottom:0;border-radius:6px;background:hsl(var(--h,200) 45% 32%);color:rgba(255,255,255,.9);font-size:10.5px;font-weight:600;display:flex;align-items:center;padding:0 9px;overflow:hidden;white-space:nowrap;cursor:grab;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);margin-left:1px}
-.lv-scenes .blk span{overflow:hidden;text-overflow:ellipsis}
-.lv-scenes .blk em{font-style:normal;margin-left:3px}
-.lv-scenes .blk.on{box-shadow:inset 0 0 0 2px rgba(255,255,255,.8)}
-.lv-scenes .blk.card{background:repeating-linear-gradient(135deg,#2a2f3a 0 6px,#232833 6px 12px);cursor:pointer;color:var(--dim)}
-.lv-scenes .blk.ghost{opacity:.65;z-index:3;pointer-events:none;box-shadow:0 0 0 2px var(--accent)}
-.lv-scenes .blk.ghost::after{content:attr(data-tip);position:absolute;top:-1px;right:4px;font-size:10px;color:#fff}
-.lv-scenes .eg{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:1}
-.lv-scenes .eg.l{left:0}.lv-scenes .eg.r{right:0}
-.lv-scenes .eg:hover{background:rgba(255,255,255,.35)}
 .lv-caps .cblk{position:absolute;top:0;bottom:0;border-radius:5px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);font-size:10.5px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:text;color:var(--text)}
 .lv-caps .cblk:hover{background:rgba(255,255,255,.18)}
 .lv-caps .cblk.editing{white-space:normal;z-index:4;height:auto;min-height:100%;background:var(--bg);box-shadow:0 0 0 2px var(--accent);overflow:visible}
-.lv-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.7);pointer-events:none;z-index:5}
 #scenesBox{margin-top:14px}
-@media (max-width:860px){.lv-tip{display:none}.lv-scenes .blk{padding:0 5px}.lv-scenes .eg{width:12px}}
+/* clip timeline: overview of the whole video + close-up around the playhead */
+.tl2{margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px;user-select:none}
+.tl-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.tl-tools .sp{flex:1}
+.tl-tools button{padding:5px 9px;font-size:12px}
+.tl-over{position:relative;height:18px;background:#0b0e13;border-radius:5px;cursor:pointer;touch-action:none}
+.tl-over .ob{position:absolute;top:2px;bottom:2px;background:#3a4a66;border-radius:2px;box-shadow:inset -1px 0 0 #0b0e13}
+.tl-over .ob:nth-child(even){background:#4b6085}
+.tl-over .ob.bor{background:#6a4d7a}
+.tl-over .ob.card{background:repeating-linear-gradient(135deg,#2a2f3a 0 4px,#232833 4px 8px)}
+.tl-over .ob.sel{background:var(--accent)}
+.tl-over .ob.drag{opacity:.35}
+.tl-over .ow{position:absolute;top:0;bottom:0;border:1px solid rgba(255,255,255,.5);border-radius:4px;pointer-events:none;background:rgba(255,255,255,.06)}
+.tl-over .oh{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
+.tl-over .oins{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--ok);border-radius:2px;pointer-events:none}
+.tl-prec{position:relative;height:122px;margin-top:8px;overflow:hidden;background:#0b0e13;border-radius:6px;cursor:grab;touch-action:none}
+.tl-prec:active{cursor:grabbing}
+.tl-track{position:absolute;left:0;top:0;bottom:0;will-change:transform}
+.tl-track .ru{position:absolute;left:0;right:0;top:0;height:16px;border-bottom:1px solid var(--line)}
+.tl-track .ru i{position:absolute;top:0;height:16px;border-left:1px solid #2e3544;font-style:normal;font-size:9.5px;color:var(--mute);padding-left:3px;line-height:14px;white-space:nowrap}
+.tl-track .cls{position:absolute;left:0;right:0;top:20px;height:46px}
+.tl-track .cl{position:absolute;top:0;height:46px;background:#1b2230;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.tl-track .cl .film{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.tl-track .cl .film i{position:absolute;top:0;height:46px;background-repeat:no-repeat;opacity:.85}
+.tl-track .cl.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+.tl-track .cl.bor{box-shadow:inset 0 0 0 2px #b07cd0}
+.tl-track .cl.card{background:repeating-linear-gradient(135deg,#2a2f3a 0 6px,#232833 6px 12px);color:var(--dim);font-size:11px;display:flex;align-items:center;justify-content:center}
+.tl-track .cl .sp{position:absolute;right:12px;top:2px;font-size:10px;background:rgba(0,0,0,.75);color:#fff;padding:0 4px;border-radius:3px}
+.tl-track .cl .eg{position:absolute;top:0;bottom:0;width:10px;cursor:ew-resize;z-index:2}
+.tl-track .cl .eg.in{left:0;border-left:3px solid transparent}
+.tl-track .cl .eg.out{right:0;border-right:3px solid transparent}
+.tl-track .cl .eg:hover,.tl-track .cl .eg.sel{background:rgba(255,200,60,.22)}
+.tl-track .cl .eg.in:hover,.tl-track .cl .eg.in.sel{border-left-color:#ffc83c}
+.tl-track .cl .eg.out:hover,.tl-track .cl .eg.out.sel{border-right-color:#ffc83c}
+.tl-track .sts{position:absolute;left:0;right:0;top:70px;height:18px}
+.tl-track .sb{position:absolute;top:0;height:18px;font-size:10px;color:var(--mute);border-left:1px solid #2e3544;padding:2px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tl-track .sb.on{color:var(--text)}
+.tl-track .lv-caps{position:absolute;left:0;right:0;top:92px;height:24px}
+.tl-ph{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(255,255,255,.6);pointer-events:none;z-index:5}
+.tltip{position:absolute;top:2px;transform:translateX(-50%);background:#000;color:#ffc83c;font-size:11px;padding:1px 6px;border-radius:4px;pointer-events:none;z-index:6;white-space:nowrap}
+.lv-size{display:inline-flex;align-items:center;gap:2px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lv-size b{min-width:26px;text-align:center;color:var(--text);font-weight:600}
+.tl-keys{font-size:11.5px;margin-top:8px;display:grid;gap:5px}
+.tl-keys .kr{display:grid;grid-template-columns:36px 1fr;align-items:start}
+.tl-keys b{color:var(--text);font-weight:600;line-height:20px}
+.tl-keys .ki{display:flex;flex-wrap:wrap;gap:3px 16px}
+.tl-keys .ki span{white-space:nowrap;line-height:20px}
+.tl-keys kbd{display:inline-block;min-width:18px;padding:0 5px;margin-right:1px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;font:11px/16px ui-monospace,Consolas,monospace;text-align:center;color:var(--text);background:var(--raise)}
+@media (max-width:860px){.lv-tip{display:none}.tl-keys{display:none}.cl .eg{width:14px}}
 .comment-bar{display:flex;gap:8px;margin-top:12px;padding:6px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2)}
 .comment-bar input{flex:1;border:none;background:transparent;box-shadow:none}
 .comment-bar input:focus{box-shadow:none}
@@ -975,34 +1012,48 @@ async function loadLive(run, keepT) {
   if (S.view !== 'polish' || S.run !== run || !document.body.contains(box)) return;
   const sameRun = LV.run === run;
   lvStop();
-  LV.pl = pl; LV.run = run; LV.seg = -1;
+  if (!sameRun) { LV.sel = null; LV.W = LV.W || 10; }
+  LV.pl = pl; LV.run = run; LV.seg = -1; LV.clips = null; LV.dirty = false;
   if (!(sameRun && keepT)) LV.T = 0;
-  const band = pl.band || 0;
-  LV.band = band;
   const total = lvTotal();
   box.innerHTML = `
-    <div class="lv-stage" id="lvStage" style="aspect-ratio:${pl.w}/${pl.h + band}">
-      <div class="lv-pic" id="lvPic" style="height:${pl.h / (pl.h + band) * 100}%">
+    <div class="lv-stage" id="lvStage" style="aspect-ratio:${pl.w}/${pl.h}">
+      <div class="lv-pic" id="lvPic" style="height:100%">
         <div class="lv-zoom" id="lvZoom">${pl.sources.map((u, k) => `<video data-k="${k}" src="${u}" preload="auto" muted playsinline></video>`).join('')}
           ${(pl.mosaics || []).map((m, i) => `<div class="lv-mos" data-i="${i}"></div>`).join('')}</div>
-        ${band ? '' : '<div class="lv-cap" id="lvCap" title="끌어서 옮기기 · 두 번 눌러 고치기"></div>'}
+        <div class="lv-capw" id="lvCapW"><b></b></div><div class="lv-cap" id="lvCap" title="끌어서 옮기기 · 양옆 테두리를 끌어 폭 바꾸기 · 두 번 눌러 고치기"></div>
       </div>
-      ${band ? `<div class="lv-band" style="height:${band / (pl.h + band) * 100}%"><i style="left:${40 / pl.w * 100}%;width:${6 / pl.w * 100}%;height:${Math.max(8, band - 56) / band * 100}%"></i><div class="lv-cap band" id="lvCap" title="두 번 눌러 고치기" style="left:${68 / pl.w * 100}%"></div></div>` : ''}
       <div class="lv-card" id="lvCard">${Object.entries(pl.cards || {}).map(([k, c]) => `<iframe data-k="${k}" tabindex="-1" sandbox="" srcdoc="${esc(c.html)}" style="width:${c.w}px;height:${c.h}px"></iframe>`).join('')}</div>
       <div class="lv-big" id="lvBig">▶</div>
     </div>
     <div class="lv-ctl">
       <button class="icon" id="lvPlay" title="재생/멈춤 (Space)">▶</button>
       <span class="lv-time" id="lvTime">0:00 / ${fmt(total)}</span>
-      <span class="hint lv-tip">자막은 끌어서 옮기고, 두 번 눌러 고칩니다. 장면은 아래에서 끌어 순서를, 양 끝을 끌어 길이를 바꿉니다.</span>
+      <span class="hint lv-tip">자막은 끌어서 옮기고, 양옆 테두리를 끌어 폭을 바꾸고, 두 번 눌러 고칩니다.</span>
       <span class="sp"></span>
-      ${band ? '' : '<button class="ghost" id="lvPosAll" title="지금 자막의 위치를 모든 자막에 씁니다" disabled>이 위치를 모든 자막에</button><button class="ghost" id="lvPosReset" title="자막 위치를 기본(아래 가운데)으로">위치 기본</button>'}
+      <button class="ghost" id="lvPosAll" title="지금 자막의 위치를 모든 자막에 씁니다" disabled>이 위치를 모든 자막에</button><button class="ghost" id="lvPosReset" title="자막 위치를 기본(아래 가운데)으로">위치 기본</button>
+      <span class="lv-size" title="모든 자막의 폰트 크기 (영상 화소 기준)">폰트 크기<button class="icon ghost" id="lvSzDn" title="폰트 작게">−</button><b id="lvSz">${pl.subtitles.size || 46}</b><button class="icon ghost" id="lvSzUp" title="폰트 크게">+</button></span>
+      <button class="ghost" id="lvCenter" title="지금 자막을 가로 가운데로 옮깁니다 (높이는 그대로)">↔ 가운데로</button>
       <button class="ghost" id="lvUndo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
     </div>
-    <div class="lv-tl" id="lvTl">
-      <div class="lv-row lv-scenes" id="lvScenes"></div>
-      <div class="lv-row lv-caps" id="lvCaps"></div>
-      <div class="lv-head" id="lvHead"></div>
+    <div class="tl2" id="lvTl">
+      <div class="tl-tools">
+        <button class="ghost" id="tlBlade" title="재생 위치에서 자르기 (B)">✂ 자르기</button>
+        <button class="ghost" id="tlIn" title="조각 앞을 재생 위치까지 자르기 ([)">⇤ 앞 자르기</button>
+        <button class="ghost" id="tlOut" title="조각 뒤를 재생 위치까지 자르기 (])">뒤 자르기 ⇥</button>
+        <button class="ghost" id="tlDel" title="고른 조각을 지우고 뒤를 당기기 (Delete)">조각 지우기</button>
+        <span class="sp"></span>
+        <span class="hint" id="tlState"></span>
+        <button class="ghost" id="tlAuto" title="손으로 만든 컷을 버리고 자동 컷으로 돌아갑니다">자동 컷으로</button>
+        <button class="icon ghost" id="tlZout" title="넓게 보기 (-)">−</button><span class="lv-time" id="tlZoomLbl"></span><button class="icon ghost" id="tlZin" title="가까이 보기 (+)">+</button>
+      </div>
+      <div class="tl-over" id="tlOver" title="전체 영상: 눌러서 이동, 조각을 끌어 순서 바꾸기"></div>
+      <div class="tl-prec" id="tlPrec"><div class="tl-track" id="tlTrack"></div><div class="tl-ph"></div></div>
+      <div class="hint tl-keys">
+        <div class="kr"><b>재생</b><div class="ki"><span><kbd>J</kbd> 거꾸로 재생</span><span><kbd>K</kbd> 멈춤 (속도는 1배로)</span><span><kbd>L</kbd> 앞으로 재생</span><span><kbd>L</kbd><kbd>L</kbd> 다시 누르면 2배 → 4배 → 8배(최대)</span><span><kbd>J</kbd><kbd>J</kbd> 거꾸로도 2배 → 4배 → 8배(최대)</span><span><kbd>K</kbd>+<kbd>J</kbd> / <kbd>L</kbd> 한 프레임 뒤 / 앞</span><span><kbd>Space</kbd> 재생 · 멈춤</span></div></div>
+        <div class="kr"><b>이동</b><div class="ki"><span><kbd>←</kbd><kbd>→</kbd> 한 프레임 (Shift: 1초)</span><span><kbd>↑</kbd><kbd>↓</kbd> 이전 / 다음 컷 지점</span><span><kbd>Ctrl</kbd>+휠 확대 · 축소</span></div></div>
+        <div class="kr"><b>편집</b><div class="ki"><span><kbd>B</kbd> 자르기</span><span><kbd>Delete</kbd> 조각 지우기</span><span><kbd>[</kbd><kbd>]</kbd> 재생 위치까지 앞 / 뒤 자르기</span><span><kbd>,</kbd><kbd>.</kbd> 고른 끝을 한 프레임씩</span><span><kbd>Alt</kbd>+끌기 옆 조각과 함께</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기</span></div></div>
+      </div>
     </div>
     <div class="lv-sum" id="lvSum"></div>
     <div class="hint askfix">✏️ 말로 고치고 싶으면 오른쪽 채팅에 적어 주세요. 멈춘 위치가 함께 전달되니 “여기 자막 짧게”처럼 말해도 됩니다.</div>
@@ -1015,6 +1066,9 @@ async function loadLive(run, keepT) {
   loadSceneList(run);
 }
 
+// caption line width before it wraps, as a part of the picture width (render.caption_wrap)
+function capWrap(p) { return p.subtitles.width || (p.w - 440) / p.w; }
+
 // --- clock
 function lvEnterSeg(i, off) {
   const p = LV.pl, sg = p.segments[i];
@@ -1024,9 +1078,9 @@ function lvEnterSeg(i, off) {
   const prev = LV.seg >= 0 ? p.segments[LV.seg] : null;
   const contiguous = prev && LV.seg === i - 1 && prev.src === sg.src && Math.abs(prev.out - sg.in) < 0.04 && off < 0.05;
   if (!contiguous) v.currentTime = sg.in + off * sg.speed;
-  v.playbackRate = clamp(sg.speed, 0.0625, 16);
+  v.playbackRate = clamp(sg.speed * Math.max(1, LV.rate || 1), 0.0625, 16);
   LV.seg = i;
-  if (LV.playing && v.paused) v.play().catch(() => {});
+  if (LV.playing && (LV.rate || 1) > 0 && v.paused) v.play().catch(() => {});
 }
 function lvSeek(T) {
   const p = LV.pl; if (!p) return;
@@ -1038,27 +1092,46 @@ function lvSeek(T) {
   lvDraw();
   setAt(LV.run, LV.T);
 }
-function lvPlay(on) {
-  LV.playing = on;
+function lvPlay(on, rate = 1) {
+  // rate: 1, 2, 4, 8 forward; -1, -2, -4, -8 backward (J/K/L); Space and ▶ play at 1
+  LV.playing = on; LV.rate = on ? rate : 0;
   $('#lvPlay').textContent = on ? '❚❚' : '▶';
   $('#lvBig').style.opacity = on ? 0 : '';
   if (on) {
-    if (LV.T >= lvTotal() - 0.05) lvSeek(0);
+    if (rate > 0 && LV.T >= lvTotal() - 0.05) lvSeek(0);
+    if (rate < 0 && LV.T <= 0.05) { LV.playing = false; LV.rate = 0; $('#lvPlay').textContent = '▶'; return; }
+    if (rate < 0) LV.vids.forEach(v => v.pause());
     LV.last = performance.now();
     const m = lvMain(LV.T), i = lvSegAt(m);
-    if (i >= 0) { LV.seg = -1; lvEnterSeg(i, m - LV.pl.segments[i].at); }
+    if (i >= 0 && rate > 0) { LV.seg = -1; lvEnterSeg(i, m - LV.pl.segments[i].at); }
     cancelAnimationFrame(LV.raf); LV.raf = requestAnimationFrame(lvTick);
   } else {
     LV.vids.forEach(v => v.pause());
     cancelAnimationFrame(LV.raf);
     setAt(LV.run, LV.T);
   }
+  lvDraw();  // the speed in the time readout changes at once (K drops it back to 1×)
 }
 function lvStop() { LV.playing = false; cancelAnimationFrame(LV.raf); LV.vids.forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); LV.vids = []; }
 function lvTick(now) {
   if (!LV.playing || !LV.pl) return;
   if (!$("#lvStage")) { LV.playing = false; LV.vids.forEach(v => v.pause()); return; }
   const p = LV.pl, dt = (now - LV.last) / 1000; LV.last = now;
+  if (LV.rate < 0) {  // backward: move the clock and show the frame there (a video cannot play in reverse)
+    LV.T = Math.max(0, LV.T + dt * LV.rate);
+    const mb = lvMain(LV.T), i = lvSegAt(mb);
+    if (i >= 0) {
+      const sg = p.segments[i], v = LV.vids[sg.src];
+      LV.vids.forEach(x => x.classList.toggle('on', x === v));
+      if (!v.paused) v.pause();
+      if (!v.seeking) v.currentTime = sg.in + (mb - sg.at) * sg.speed;
+      LV.seg = i;
+    }
+    lvDraw();
+    if (LV.T <= 0) { lvPlay(false); return; }
+    LV.raf = requestAnimationFrame(lvTick);
+    return;
+  }
   const m = lvMain(LV.T);
   if (LV.seg >= 0 && m >= 0 && m < p.main) {
     const sg = p.segments[LV.seg], v = LV.vids[sg.src];
@@ -1070,7 +1143,7 @@ function lvTick(now) {
       else { v.pause(); LV.seg = -1; }
     } else LV.T = p.intro_s + Math.max(mm, m);  // never run backwards while a seek settles
   } else {
-    LV.T += dt;  // cards: wall clock
+    LV.T += dt * Math.max(1, LV.rate || 1);  // cards: wall clock
     const i = lvSegAt(lvMain(LV.T));
     if (i >= 0 && LV.seg !== i) lvEnterSeg(i, lvMain(LV.T) - p.segments[i].at);
   }
@@ -1122,9 +1195,16 @@ function lvDraw() {
     f.style.opacity = c.fade ? clamp(Math.min(t / 0.3, (d - t) / 0.33), 0, 1) : kind === 'intro' ? clamp((d - t) / 0.35, 0, 1) : clamp(t / 0.35, 0, 1);
   });
   // zoom + main fade
-  const zm = zoomAt(Math.max(0, m));
-  $('#lvZoom').style.transform = `translate(${-zm.x0 * k * zm.z}px,${-zm.y0 * k * zm.z}px) scale(${zm.z})`;
-  pic.style.opacity = m < 0 || m > p.main ? 0 : Math.min(1, m / 0.3, (p.main - m) / 0.3);
+  const tp = LV.trimPreview;
+  if (tp) {  // while an edit point is dragged: the frame at the new cut, without zoom
+    LV.vids.forEach((v, j) => v.classList.toggle('on', j === tp.k));
+    const v = LV.vids[tp.k]; if (v && Math.abs(v.currentTime - tp.t) > 0.01) v.currentTime = Math.max(0, tp.t);
+    $('#lvZoom').style.transform = 'none'; pic.style.opacity = 1;
+  } else {
+    const zm = zoomAt(Math.max(0, m));
+    $('#lvZoom').style.transform = `translate(${-zm.x0 * k * zm.z}px,${-zm.y0 * k * zm.z}px) scale(${zm.z})`;
+    pic.style.opacity = m < 0 || m > p.main ? 0 : Math.min(1, m / 0.3, (p.main - m) / 0.3);
+  }
   // mosaics
   document.querySelectorAll('.lv-mos').forEach(el => {
     const mo = p.mosaics[+el.dataset.i], on = m >= mo.a && m <= mo.b;
@@ -1134,39 +1214,296 @@ function lvDraw() {
   // caption
   const capEl = $('#lvCap');
   if (capEl && !capEl.isContentEditable && !LV.dragCap) {
-    const c = m >= 0 && m < p.main ? capAt(m) : null;
+    const c = m >= 0 && m < p.main && !tp ? capAt(m) : null;
     capEl.style.display = c && p.subtitles.burn !== false ? 'block' : 'none';
     if (c) {
       if (capEl.dataset.step !== c.step || capEl.textContent !== c.text) { capEl.textContent = c.text; capEl.dataset.step = c.step; }
-      if (LV.band) {
-        const H = p.h + LV.band, kh = $('#lvStage').clientHeight / H;
-        capEl.style.fontSize = (p.subtitles.size || Math.round(H * .038)) * kh * ASS_EM + "px";
-      } else {
-        const fs = (p.subtitles.size || 46) * k * ASS_EM;
-        Object.assign(capEl.style, {fontSize: fs + "px", padding: `${14 * k}px`, borderRadius: 0, boxSizing: "content-box", transform: `translate(-50%,calc(-100% + ${14 * k}px))`, maxWidth: (p.w - 440) * k + 'px', fontFamily: `'${p.subtitles.font || 'Malgun Gothic'}',sans-serif`});
-        const pos = c.pos || [0.5, 1 - (p.subtitles.margin || 54) / p.h];
-        capEl.style.left = pos[0] * Wd + 'px'; capEl.style.top = pos[1] * Hd + 'px';
-      }
+      const fs = (p.subtitles.size || 46) * k * ASS_EM;
+      Object.assign(capEl.style, {fontSize: fs + "px", padding: `${14 * k}px`, borderRadius: 0, boxSizing: "content-box", transform: `translate(-50%,calc(-100% + ${14 * k}px))`, maxWidth: capWrap(p) * p.w * k + 'px', fontFamily: `'${p.subtitles.font || 'Malgun Gothic'}',sans-serif`});
+      const pos = c.pos || [0.5, 1 - (p.subtitles.margin || 54) / p.h];
+      // keep the whole box on the picture, as the render does (a caption near an edge is pushed in, not squeezed)
+      const hw = capEl.offsetWidth / 2, pd = 14 * k;
+      capEl.style.left = clamp(pos[0] * Wd, Math.min(hw, Wd / 2), Math.max(Wd - hw, Wd / 2)) + 'px';
+      capEl.style.top = clamp(pos[1] * Hd, Math.min(capEl.offsetHeight - pd, Hd), Hd + pd) + 'px';
     }
   }
   // time + playhead
-  $('#lvTime').textContent = `${fmt(T)} / ${fmt(total)}`;
-  $('#lvHead').style.left = (T / total * 100) + '%';
-  document.querySelectorAll('#lvScenes .blk').forEach(b => b.classList.toggle('on', m >= +b.dataset.a && m < +b.dataset.b));
+  $('#lvTime').textContent = `${fmt(T)} / ${fmt(total)}` + (LV.playing && LV.rate !== 1 ? `  ${LV.rate < 0 ? '◀◀' : '▶▶'} ${Math.abs(LV.rate)}×${Math.abs(LV.rate) >= 8 ? ' (최대)' : ''}` : '');
+  drawTimePos();
 }
 
-// --- timeline
+// --- timeline: clips and edit points, like an editor's cut page
+// Two rows: the whole video on top, and a close-up around the playhead (filmstrip, steps, captions).
+// Edits change LV.clips (source in/out of each piece, in video order) and show at once; the list is
+// saved in the background (edit.yaml clips) and the server sends back captions and zoom for the new cut.
+const ZOOMS = [3, 5, 10, 20, 40, 90];
+function clipsOf(pl) { return pl.segments.map(s => ({src: s.src, in: s.in, out: s.out, speed: s.speed})); }
+function relayout() {
+  // segments (output timing) from the clip list; captions/zoom follow when the server answers
+  const p = LV.pl; let at = 0;
+  p.segments = LV.clips.map(c => { const dur = Math.max(0.01, (c.out - c.in) / c.speed); const s = {src: c.src, in: c.in, out: c.out, speed: c.speed, at, dur}; at += dur; return s; });
+  p.main = at;
+}
+function clipAt(m) { const s = LV.pl.segments; for (let i = 0; i < s.length; i++) if (m >= s[i].at && m < s[i].at + s[i].dur) return i; return m >= LV.pl.main && s.length ? s.length - 1 : -1; }
+function srcTimeAt(i, m) { const s = LV.pl.segments[i]; return s.in + clamp(m - s.at, 0, s.dur) * s.speed; }
+function editPoints() { const p = LV.pl; return [...p.segments.map(s => p.intro_s + s.at), p.intro_s + p.main]; }
+
 function drawTimeline() {
-  const p = LV.pl, total = lvTotal(), pct = t => (t / total * 100) + '%';
-  const shown = p.steps.filter(s => s.output).sort((a, b) => a.output[0] - b.output[0]);
-  const card = (a, d, label) => `<div class="blk card" style="left:${pct(a)};width:${pct(d)}">${label}</div>`;
-  $('#lvScenes').innerHTML = (p.intro ? card(0, p.intro_s, '인트로') : '') + shown.map((s, i) => {
-    const a = s.output[0] - p.intro_s, b = s.output[1] - p.intro_s;
-    return `<div class="blk" data-step="${esc(s.id)}" data-a="${a}" data-b="${b}" style="left:${pct(s.output[0])};width:${pct(s.output[1] - s.output[0])};--h:${(i * 47 + 340) % 360}" title="${esc(s.id)}${s.caption ? ': ' + esc(s.caption) : ''}">
-      <i class="eg l" data-edge="l"></i><span>${esc(s.id)}</span>${s.from ? '<em>🎞</em>' : ''}<i class="eg r" data-edge="r"></i></div>`;
-  }).join('') + (p.outro ? card(p.intro_s + p.main, +p.outro.seconds, '아웃트로') : '');
-  $('#lvCaps').innerHTML = p.captions.map(c => `<div class="cblk" data-step="${esc(c.step)}" style="left:${pct(p.intro_s + c.a)};width:${pct(c.b - c.a)}" title="두 번 눌러 고치기">${esc(c.text)}</div>`).join('')
-    || '<span class="hint" style="padding:4px 8px">자막 없음</span>';
+  const p = LV.pl;
+  if (!LV.clips || LV.clipsFor !== p) { LV.clips = clipsOf(p); LV.clipsFor = p; }
+  const total = lvTotal(), pct = t => (t / total * 100) + '%';
+  const sel = LV.sel || {};
+  // overview: every clip
+  $('#tlOver').innerHTML = (p.intro ? `<div class="ob card" style="left:0;width:${pct(p.intro_s)}"></div>` : '') +
+    p.segments.map((s, i) => `<div class="ob${sel.clip === i ? ' sel' : ''}${s.src ? ' bor' : ''}" data-i="${i}" style="left:${pct(p.intro_s + s.at)};width:${pct(s.dur)}" title="조각 ${i + 1} · ${s.dur.toFixed(1)}초${s.speed !== 1 ? ` · ${s.speed}배` : ''}"></div>`).join('') +
+    (p.outro ? `<div class="ob card" style="left:${pct(p.intro_s + p.main)};width:${pct(+p.outro.seconds)}"></div>` : '') +
+    '<div class="ow" id="tlWin"></div><div class="oh" id="tlOh"></div>';
+  // close-up track (px per second from the zoom level)
+  const vw = $('#tlPrec').clientWidth || 600, W = LV.W || 10, pps = vw / W;
+  LV.pps = pps;
+  const st = p.strips || [], fh = 46;
+  const px = t => (t * pps).toFixed(1) + 'px';
+  const clipsHtml = p.segments.map((s, i) => {
+    const w = s.dur * pps, info = st[s.src];
+    let film = '';
+    if (info) {
+      const tw = fh * info.w / info.h, n = Math.max(1, Math.ceil(w / tw));
+      for (let j = 0; j < n && j < 400; j++) {
+        const t = s.in + (j * tw / pps) * s.speed, idx = clamp(Math.round(t / info.every), 0, info.n - 1);
+        film += `<i style="left:${(j * tw).toFixed(1)}px;width:${tw.toFixed(1)}px;background-image:url('${info.url}');background-size:${(info.n * tw).toFixed(1)}px ${fh}px;background-position:${(-idx * tw).toFixed(1)}px 0"></i>`;
+      }
+    }
+    return `<div class="cl${sel.clip === i ? ' sel' : ''}${s.src ? ' bor' : ''}" data-i="${i}" style="left:${px(p.intro_s + s.at)};width:${px(s.dur)}">
+      <div class="film">${film}</div>${s.speed !== 1 ? `<b class="sp">${s.speed}×</b>` : ''}
+      <span class="eg in${sel.clip === i && sel.end === 'in' ? ' sel' : ''}" data-end="in" title="앞 끝: 끌어서 자르기/늘리기 (Alt: 옆 조각과 함께)"></span>
+      <span class="eg out${sel.clip === i && sel.end === 'out' ? ' sel' : ''}" data-end="out" title="뒤 끝: 끌어서 자르기/늘리기 (Alt: 옆 조각과 함께)"></span></div>`;
+  }).join('');
+  const cards = (p.intro ? `<div class="cl card" style="left:0;width:${px(p.intro_s)}">인트로</div>` : '') +
+    (p.outro ? `<div class="cl card" style="left:${px(p.intro_s + p.main)};width:${px(+p.outro.seconds)}">아웃트로</div>` : '');
+  const shown = p.steps.filter(s => s.output);
+  const steps = shown.map(s => `<div class="sb" data-step="${esc(s.id)}" style="left:${px(s.output[0])};width:${px(s.output[1] - s.output[0])}" title="${esc(s.id)}${s.caption ? ': ' + esc(s.caption) : ''}">${esc(s.id)}</div>`).join('');
+  const caps = p.captions.map(c => `<div class="cblk" data-step="${esc(c.step)}" style="left:${px(p.intro_s + c.a)};width:${px(c.b - c.a)}" title="두 번 눌러 고치기">${esc(c.text)}</div>`).join('');
+  let ruler = '';
+  const tick = W <= 5 ? 0.5 : W <= 10 ? 1 : W <= 20 ? 2 : W <= 40 ? 5 : 10;
+  for (let t = 0; t <= total; t += tick) ruler += `<i style="left:${px(t)}">${Math.abs(t % (tick * 2)) < 1e-6 ? fmt(t) : ''}</i>`;
+  $('#tlTrack').style.width = px(total);
+  $('#tlTrack').innerHTML = `<div class="ru">${ruler}</div><div class="cls" id="tlClips">${cards}${clipsHtml}</div><div class="sts">${steps}</div><div class="lv-caps" id="lvCaps">${caps}</div>`;
+  $('#tlZoomLbl').textContent = `${W}초`;
+  const cur = sel.clip != null ? p.segments[sel.clip] : null;
+  $('#tlDel').disabled = !cur || p.segments.length < 2;
+  $('#tlAuto').style.display = p.clips_mode || LV.dirty ? '' : 'none';
+  bindTimeline();
+  drawTimePos();
+}
+function drawTimePos() {
+  const p = LV.pl; if (!p || !$('#tlTrack')) return;
+  const total = lvTotal(), T = LV.T, W = LV.W || 10;
+  $('#tlOh').style.left = (T / total * 100) + '%';
+  const w = $('#tlWin'); w.style.left = ((T - W / 2) / total * 100) + '%'; w.style.width = (W / total * 100) + '%';
+  const vw = $('#tlPrec').clientWidth;
+  $('#tlTrack').style.transform = `translateX(${(vw / 2 - T * LV.pps).toFixed(1)}px)`;
+  const m = lvMain(T);
+  document.querySelectorAll('#tlTrack .sb').forEach(b => { const s = p.steps.find(x => x.id === b.dataset.step); b.classList.toggle('on', !!s && T >= s.output[0] && T < s.output[1]); });
+}
+
+// --- saving the cut list
+function commitClips(msg) {
+  LV.dirty = true;
+  relayout();
+  LV.T = clamp(LV.T, 0, lvTotal());
+  drawTimeline();
+  lvSeek(LV.T);
+  if (msg) LV.saveMsg = msg;
+  clearTimeout(LV.saveT);
+  LV.saveT = setTimeout(saveClips, 350);
+  $('#tlState').textContent = '저장하는 중…';
+}
+async function saveClips() {
+  clearTimeout(LV.saveT); LV.saveT = null;
+  const refs = LV.pl.source_refs || [];
+  const body = LV.clips.map(c => ({in: +c.in.toFixed(3), out: +c.out.toFixed(3), speed: c.speed, ...(refs[c.src] ? {from: refs[c.src]} : {})}));
+  const run = LV.run;
+  LV.saving = (async () => {
+    try {
+      const r = await api(`/api/runs/${run}/clips`, {json: {clips: body}});
+      if (LV.run !== run) return;
+      if (LV.saveT) return;  // another edit came in meanwhile: its answer will bring the plan
+      applyPlan(r.plan);
+      drawCheck(r.check);
+      refreshStageBar();
+      if (LV.saveMsg) toast(LV.saveMsg, 'ok');
+      $('#tlState').textContent = '저장됨';
+    } catch (e) { fail(e); $('#tlState').textContent = '저장 실패'; }
+    finally { LV.saveMsg = null; }
+  })();
+  await LV.saving;
+}
+async function flushClips() { if (LV.saveT) await saveClips(); else if (LV.saving) await LV.saving; }
+function applyPlan(pl) {
+  // a new plan for the same footage: keep the players, redraw the rest
+  const same = LV.pl && pl.sources.length === LV.pl.sources.length && pl.sources.every((u, k) => u === LV.pl.sources[k]);
+  if (!same || !$('#lvStage')) { LV.pl = null; return loadLive(LV.run, true); }
+  const wasPlaying = LV.playing;
+  if (wasPlaying) lvPlay(false);
+  LV.pl = pl; LV.clips = clipsOf(pl); LV.clipsFor = pl; LV.dirty = false;
+  const sz = $('#lvSz'); if (sz) sz.textContent = pl.subtitles.size || 46;
+  if (LV.sel && LV.sel.clip != null && LV.sel.clip >= pl.segments.length) LV.sel = null;
+  LV.T = clamp(LV.T, 0, lvTotal() - 0.01);
+  drawTimeline();
+  lvSeek(LV.T);
+  if (wasPlaying) lvPlay(true);
+}
+
+// --- cut tools
+function bladeAtPlayhead() {
+  const m = lvMain(LV.T), i = clipAt(m); if (i < 0) return toast('영상 부분에서 자를 수 있습니다', 'err');
+  const c = LV.clips[i], t = srcTimeAt(i, m);
+  if (t - c.in < 0.05 || c.out - t < 0.05) return toast('조각 끝과 너무 가깝습니다', 'err');
+  LV.clips.splice(i, 1, {...c, out: t}, {...c, in: t});
+  LV.sel = {clip: i + 1, end: 'in'};
+  commitClips('재생 위치에서 잘랐습니다');
+}
+function deleteClip(i) {
+  if (i == null || LV.clips.length < 2) return;
+  const at = LV.pl.segments[i].at;
+  LV.clips.splice(i, 1);
+  LV.sel = null;
+  LV.T = LV.pl.intro_s + at;
+  commitClips('조각을 지우고 뒤를 당겼습니다');
+}
+function trimToPlayhead(end) {
+  const m = lvMain(LV.T), i = clipAt(m); if (i < 0) return;
+  const c = LV.clips[i], t = srcTimeAt(i, m);
+  if (end === 'in') { if (t - c.in < 0.02 || c.out - t < 0.1) return; c.in = t; LV.T = LV.pl.intro_s + LV.pl.segments[i].at; }
+  else { if (c.out - t < 0.02 || t - c.in < 0.1) return; c.out = t; }
+  LV.sel = {clip: i, end};
+  commitClips(end === 'in' ? '조각 앞을 재생 위치까지 잘랐습니다' : '조각 뒤를 재생 위치까지 잘랐습니다');
+}
+function trimBy(i, end, dOut, roll) {
+  // move one end of clip i by dOut output seconds (ripple); roll moves the neighbour's end too
+  const c = LV.clips[i], dur = (LV.pl.durations || [])[c.src] || 1e9;
+  if (end === 'out') {
+    c.out = clamp(c.out + dOut * c.speed, c.in + 0.1, dur);
+    const n = LV.clips[i + 1];
+    if (roll && n) n.in = clamp(n.in + dOut * n.speed, 0, n.out - 0.1);
+  } else {
+    c.in = clamp(c.in + dOut * c.speed, 0, c.out - 0.1);
+    const pv = LV.clips[i - 1];
+    if (roll && pv) pv.out = clamp(pv.out + dOut * pv.speed, pv.in + 0.1, (LV.pl.durations || [])[pv.src] || 1e9);
+  }
+}
+function jumpEdit(dir) {
+  const pts = editPoints(), T = LV.T;
+  const t = dir > 0 ? pts.find(x => x > T + 0.01) : [...pts].reverse().find(x => x < T - 0.01);
+  if (t != null) lvSeek(Math.min(t, lvTotal() - 0.01));
+}
+function setZoom(dir) { const i = ZOOMS.indexOf(LV.W || 10); LV.W = ZOOMS[clamp((i < 0 ? 2 : i) + dir, 0, ZOOMS.length - 1)]; drawTimeline(); }
+
+// --- pointer work on the timeline
+function bindTimeline() {
+  const p = LV.pl, over = $('#tlOver'), prec = $('#tlPrec');
+  const overT = x => { const r = over.getBoundingClientRect(); return clamp((x - r.left) / r.width, 0, 1) * lvTotal(); };
+  over.onpointerdown = e => {
+    e.preventDefault();
+    const blk = e.target.closest('.ob[data-i]'), x0 = e.clientX;
+    const was = LV.playing; if (was) lvPlay(false);
+    let moved = false, mark = null;
+    if (!blk) lvSeek(overT(e.clientX));
+    const mv = ev => {
+      if (Math.abs(ev.clientX - x0) > 4) moved = true;
+      if (!blk) return lvSeek(overT(ev.clientX));
+      if (!moved) return;
+      // drag a clip along the overview: show where it would go
+      const t = overT(ev.clientX) - p.intro_s;
+      let j = p.segments.findIndex(s => t < s.at + s.dur / 2); if (j < 0) j = p.segments.length;
+      if (!mark) { mark = document.createElement('div'); mark.className = 'oins'; over.appendChild(mark); blk.classList.add('drag'); }
+      mark.style.left = ((p.intro_s + (j < p.segments.length ? p.segments[j].at : p.main)) / lvTotal() * 100) + '%';
+      mark.dataset.j = j;
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+      if (blk && !moved) { const i = +blk.dataset.i; LV.sel = {clip: i}; lvSeek(p.intro_s + p.segments[i].at + 0.001); drawTimeline(); }
+      else if (blk && mark) {
+        const i = +blk.dataset.i; let j = +mark.dataset.j; mark.remove();
+        if (j !== i && j !== i + 1) {
+          const [c] = LV.clips.splice(i, 1); if (j > i) j--; LV.clips.splice(j, 0, c);
+          LV.sel = {clip: j}; relayout(); LV.T = p.intro_s + p.segments[j].at + 0.001;
+          commitClips('조각을 옮겼습니다');
+        } else drawTimeline();
+      }
+      if (was) lvPlay(true);
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+  prec.onwheel = e => {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(e.deltaY > 0 ? 1 : -1); }
+    else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { e.preventDefault(); lvSeek(LV.T + (e.deltaX || e.deltaY) / LV.pps); }
+  };
+  prec.onpointerdown = e => {
+    if (e.target.closest('.cblk')) return;
+    e.preventDefault();
+    const eg = e.target.closest('.eg'), clip = e.target.closest('.cl[data-i]'), x0 = e.clientX, T0 = LV.T;
+    const was = LV.playing; if (was) lvPlay(false);
+    if (eg) {
+      // trim an edit point: ripple (later clips move), Alt = roll (the cut moves, length stays)
+      const i = +clip.dataset.i, end = eg.dataset.end, roll = e.altKey, snapC = LV.clips.map(c => ({...c}));
+      LV.sel = {clip: i, end};
+      const edge0 = p.intro_s + p.segments[i].at + (end === 'out' ? p.segments[i].dur : 0);
+      const pts = editPoints().filter(t => Math.abs(t - edge0) > 1e-3);
+      const tip = document.createElement('div'); tip.className = 'tltip'; prec.appendChild(tip);
+      const mv = ev => {
+        let d = (ev.clientX - x0) / LV.pps;
+        // snap to the playhead and to other edit points (8 px)
+        for (const t of [T0, ...pts]) if (Math.abs(edge0 + d - t) * LV.pps < 8) { d = t - edge0; break; }
+        LV.clips = snapC.map(c => ({...c}));
+        trimBy(i, end, d, roll);
+        relayout(); drawTimeline();
+        const c = LV.clips[i];
+        LV.trimPreview = {k: c.src, t: end === 'out' ? c.out - 0.02 : c.in};
+        lvDraw();
+        const t2 = prec.querySelector('.tltip') || tip; if (!t2.isConnected) prec.appendChild(t2);
+        t2.textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}초${roll ? ' · 함께' : ''}`;
+        t2.style.left = (ev.clientX - prec.getBoundingClientRect().left) + 'px';
+      };
+      const up = ev => {
+        removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+        tip.remove(); LV.trimPreview = null;
+        if (Math.abs(ev.clientX - x0) < 2) { LV.clips = snapC; relayout(); drawTimeline(); lvSeek(edge0 - (end === 'out' ? 0.001 : -0.001)); return; }
+        commitClips(roll ? '컷 위치를 옮겼습니다' : end === 'in' ? '조각 앞을 다듬었습니다' : '조각 뒤를 다듬었습니다');
+      };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+      return;
+    }
+    // click: select the clip and put the playhead there; drag: scrub (the strip moves under the playhead)
+    let moved = false;
+    const mv = ev => { if (Math.abs(ev.clientX - x0) > 3) moved = true; if (moved) lvSeek(T0 - (ev.clientX - x0) / LV.pps); };
+    const up = ev => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+      if (!moved) {
+        const r = prec.getBoundingClientRect();
+        lvSeek(T0 + (ev.clientX - r.left - r.width / 2) / LV.pps);
+        LV.sel = clip ? {clip: +clip.dataset.i} : null;
+        drawTimeline();
+      }
+      if (was) lvPlay(true);
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+  document.querySelectorAll('#lvCaps .cblk').forEach(c => {
+    c.onpointerdown = e => { e.stopPropagation(); lvSeek(p.intro_s + (p.captions.find(x => x.step === c.dataset.step) || {a: 0}).a + 0.02); };
+    c.ondblclick = () => editCaption(c.dataset.step, c);
+  });
+  $('#tlBlade').onclick = bladeAtPlayhead;
+  $('#tlDel').onclick = () => deleteClip(LV.sel && LV.sel.clip);
+  $('#tlIn').onclick = () => trimToPlayhead('in');
+  $('#tlOut').onclick = () => trimToPlayhead('out');
+  $('#tlZin').onclick = () => setZoom(-1);
+  $('#tlZout').onclick = () => setZoom(1);
+  $('#tlAuto').onclick = async () => {
+    clearTimeout(LV.saveT); LV.saveT = null;
+    try { const r = await api(`/api/runs/${LV.run}/clips`, {json: {clips: null}}); LV.sel = null; applyPlan(r.plan); drawCheck(r.check); refreshStageBar(); toast('자동 컷으로 되돌렸습니다', 'ok'); }
+    catch (err) { fail(err); }
+  };
 }
 
 // --- edits
@@ -1179,84 +1516,57 @@ async function lvEdit(body, msg) {
   } catch (e) { fail(e); } finally { LV.busy = false; }
 }
 async function afterEdit(check) {
-  const wasPlaying = LV.playing;
-  await loadLive(LV.run, true);
-  if (wasPlaying) lvPlay(true);
+  try { const pl = await api(`/api/runs/${LV.run}/plan`); await applyPlan(pl); } catch (e) { fail(e); }
   if (check) drawCheck(check);
   refreshStageBar();
+  loadSceneList(LV.run, true);
+}
+function capResize(cap) {
+  // the caption box is centred on its position, so dragging either side changes the width on both
+  const pic = $('#lvPic').getBoundingClientRect(), r = cap.getBoundingClientRect(), cx = r.left + r.width / 2;
+  const k = pic.width / LV.pl.w, pd = 14 * k, guide = $('#lvCapW');
+  let part = null;
+  LV.dragCap = true; cap.classList.add('rs');
+  const show = () => {
+    const bw = part * pic.width + 2 * pd;
+    Object.assign(guide.style, {display: 'block', left: (cx - pic.left - bw / 2) + 'px', width: bw + 'px', top: (r.top - pic.top) + 'px', height: cap.offsetHeight + 'px'});
+    guide.firstChild.textContent = `폭 ${Math.round(part * 100)}%`;
+  };
+  const mv = ev => {
+    part = clamp((2 * Math.abs(ev.clientX - cx) - 2 * pd) / pic.width, 0.2, 1);
+    cap.style.maxWidth = part * pic.width + 'px';
+    show();
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    LV.dragCap = false; cap.classList.remove('rs'); guide.style.display = 'none';
+    if (part == null || Math.abs(part - capWrap(LV.pl)) < 0.005) { lvDraw(); return; }
+    part = Math.round(part * 100) / 100;
+    lvEdit({op: 'caption_width', width: part}, `자막 폭을 영상의 ${Math.round(part * 100)}%로 했습니다`);
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 function bindLive() {
   const p = LV.pl;
   $('#lvPlay').onclick = () => lvPlay(!LV.playing);
   $('#lvStage').onclick = e => { if (e.target.closest('#lvCap')) return; lvPlay(!LV.playing); };
-  const tl = $('#lvTl');
-  const tAt = x => { const r = tl.getBoundingClientRect(); return clamp((x - r.left) / r.width, 0, 1) * lvTotal(); };
-  // scrub on empty timeline / caption row
-  tl.onpointerdown = e => {
-    if (e.target.closest('.blk:not(.card)') || e.target.closest('.cblk')) return;
-    const was = LV.playing; if (was) lvPlay(false);
-    lvSeek(tAt(e.clientX));
-    const mv = ev => lvSeek(tAt(ev.clientX));
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (was) lvPlay(true); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  };
-  // scenes: drag to reorder, edges to trim, click to jump
-  document.querySelectorAll('#lvScenes .blk[data-step]').forEach(b => {
-    b.onpointerdown = e => {
-      e.preventDefault();
-      const step = b.dataset.step, edge = e.target.dataset.edge, x0 = e.clientX, r = tl.getBoundingClientRect();
-      const st = p.steps.find(s => s.id === step), outDur = st.output[1] - st.output[0];
-      const srcDur = st.source ? st.source[1] - st.source[0] : outDur;
-      const ratio = srcDur / Math.max(0.05, outDur);
-      let moved = false;
-      const ghost = b.cloneNode(true); ghost.classList.add('ghost'); b.after(ghost);
-      const mv = ev => {
-        const dx = ev.clientX - x0; if (Math.abs(dx) > 3) moved = true;
-        if (!moved) return;
-        const dpx = dx / r.width * 100;
-        if (edge === 'l') { ghost.style.left = `calc(${b.style.left} + ${dpx}%)`; ghost.style.width = `calc(${b.style.width} - ${dpx}%)`; }
-        else if (edge === 'r') ghost.style.width = `calc(${b.style.width} + ${dpx}%)`;
-        else ghost.style.left = `calc(${b.style.left} + ${dpx}%)`;
-        ghost.dataset.tip = edge ? `${dx > 0 === (edge === 'l') ? '−' : '+'}${Math.abs(dx / r.width * lvTotal()).toFixed(1)}초` : '여기로 옮기기';
-      };
-      const up = ev => {
-        removeEventListener('pointermove', mv); removeEventListener('pointerup', up); ghost.remove();
-        if (!moved) { lvSeek(p.intro_s + +b.dataset.a + 0.02); return; }
-        const dSec = (ev.clientX - x0) / r.width * lvTotal();
-        const ov = st.override || {};
-        // never trim a scene away by dragging: keep at least 0.3 s of it (⊘ drops a scene on purpose)
-        const room = Math.max(0, outDur * ratio - 0.3);
-        if (edge === 'l') lvEdit({op: 'trim', step, trim_head: Math.max(0, (ov.trim_head || 0) + Math.min(dSec * ratio, room))}, `${step} 앞을 ${dSec > 0 ? '잘랐' : '늘렸'}습니다`);
-        else if (edge === 'r') lvEdit({op: 'trim', step, trim_tail: Math.max(0, (ov.trim_tail || 0) + Math.min(-dSec * ratio, room))}, `${step} 뒤를 ${dSec < 0 ? '잘랐' : '늘렸'}습니다`);
-        else {
-          const t = tAt(ev.clientX) - p.intro_s;
-          const others = [...document.querySelectorAll('#lvScenes .blk[data-step]')].filter(x => x !== b);
-          let idx = others.findIndex(x => t < (+x.dataset.a + +x.dataset.b) / 2); if (idx < 0) idx = others.length;
-          const ids = others.map(x => x.dataset.step); ids.splice(idx, 0, step);
-          const order = [...ids, ...p.order.filter(x => !ids.includes(x))];
-          if (JSON.stringify(order) !== JSON.stringify(p.order)) lvEdit({op: 'order', order}, '장면 순서를 바꿨습니다');
-        }
-      };
-      addEventListener('pointermove', mv); addEventListener('pointerup', up);
-    };
-  });
-  // captions: double click to type
-  document.querySelectorAll('#lvCaps .cblk').forEach(c => {
-    c.onpointerdown = e => { e.stopPropagation(); lvSeek(p.intro_s + (p.captions.find(x => x.step === c.dataset.step) || {a: 0}).a + 0.02); };
-    c.ondblclick = () => editCaption(c.dataset.step, c);
-  });
   const cap = $('#lvCap');
   if (cap) {
     cap.ondblclick = e => { e.stopPropagation(); if (cap.dataset.step) editCaption(cap.dataset.step, cap); };
-    if (!LV.band) cap.onpointerdown = e => {
+    const edgeAt = e => { const r = cap.getBoundingClientRect(); return e.clientX - r.left < 8 || r.right - e.clientX < 8; };
+    cap.onpointermove = e => { if (!cap.isContentEditable && !LV.dragCap) cap.classList.toggle('edge', edgeAt(e)); };
+    cap.onpointerleave = () => cap.classList.remove('edge');
+    cap.onpointerdown = e => {
       if (cap.isContentEditable) return;
       e.stopPropagation(); e.preventDefault();
       if (LV.playing) lvPlay(false);
+      if (edgeAt(e)) return capResize(cap);
       const pic = $('#lvPic').getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
       const l0 = parseFloat(cap.style.left), t0 = parseFloat(cap.style.top);
       let moved = false;
       const mv = ev => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; if (!moved) return; LV.dragCap = true;
-        cap.style.left = clamp(l0 + dx, 0, pic.width) + 'px'; cap.style.top = clamp(t0 + dy, cap.offsetHeight, pic.height) + 'px'; };
+        const hw = cap.offsetWidth / 2;
+        cap.style.left = clamp(l0 + dx, Math.min(hw, pic.width / 2), Math.max(pic.width - hw, pic.width / 2)) + 'px'; cap.style.top = clamp(t0 + dy, cap.offsetHeight, pic.height) + 'px'; };
       const up = () => {
         removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
         if (!moved) { LV.dragCap = false; return; }
@@ -1269,12 +1579,27 @@ function bindLive() {
     };
   }
   const all = $('#lvPosAll'); if (all) { all.disabled = !LV.lastPos; all.onclick = () => lvEdit({op: 'caption_pos', pos: LV.lastPos}, '모든 자막을 이 위치로 옮겼습니다'); }
+  const size = d => {
+    const cur = LV.pl.subtitles.size || 46, n = clamp(cur + d, 20, 120);
+    if (n !== cur) lvEdit({op: 'caption_size', size: n}, `폰트 크기를 ${n}으로 했습니다`);
+  };
+  $('#lvSzDn').onclick = () => size(-4);
+  $('#lvSzUp').onclick = () => size(4);
+  $('#lvCenter').onclick = () => {
+    const p = LV.pl, step = $('#lvCap') && $('#lvCap').style.display !== 'none' ? $('#lvCap').dataset.step : null;
+    const c = step && p.captions.find(x => x.step === step);
+    if (!c) { toast('자막이 보이는 곳에서 눌러 주세요'); return; }
+    const y = (c.pos || [0.5, 1 - (p.subtitles.margin || 54) / p.h])[1];
+    const pos = [0.5, +y.toFixed(4)];
+    LV.lastPos = pos; const all = $('#lvPosAll'); if (all) all.disabled = false;
+    lvEdit({op: 'caption_pos', step, pos}, '이 자막을 가로 가운데로 옮겼습니다');
+  };
   const rs = $('#lvPosReset'); if (rs) rs.onclick = () => lvEdit({op: 'caption_pos', pos: []}, '자막 위치를 기본으로 되돌렸습니다');
   $('#lvUndo').onclick = lvUndo;
 }
 async function lvUndo() {
   if (LV.busy) return; LV.busy = true;
-  try { const r = await api(`/api/runs/${LV.run}/undo`, {json: {}}); toast('되돌렸습니다', 'ok'); await afterEdit(r.check); }
+  try { await flushClips(); const r = await api(`/api/runs/${LV.run}/undo`, {json: {}}); toast('되돌렸습니다', 'ok'); await afterEdit(r.check); }
   catch (e) { fail(e); } finally { LV.busy = false; }
 }
 function editCaption(step, el) {
@@ -1295,12 +1620,32 @@ function editCaption(step, el) {
 document.addEventListener('keydown', e => {
   if (!LV.pl || !$('#lvStage') || S.view !== 'polish') return;
   if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true],[contenteditable=plaintext-only]")) return;
-  if (e.code === 'Space') { e.preventDefault(); lvPlay(!LV.playing); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); lvSeek(LV.T - (e.shiftKey ? 5 : 1)); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); lvSeek(LV.T + (e.shiftKey ? 5 : 1)); }
-  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); lvUndo(); }
+  if (e.altKey) return;
+  const c = e.code, sel = LV.sel || {}, fr = 1 / (LV.pl.fps || 30), ctrl = e.ctrlKey || e.metaKey;
+  const go = f => { e.preventDefault(); f(); };
+  if (ctrl && c === 'KeyZ') go(lvUndo);
+  else if (ctrl && c === 'KeyB') go(bladeAtPlayhead);
+  else if (ctrl) return;
+  else if (c === 'Space') go(() => lvPlay(!LV.playing));
+  else if (c === 'KeyK') go(() => { LV.kHeld = true; lvPlay(false); });
+  else if ((c === 'KeyL' || c === 'KeyJ') && LV.kHeld) go(() => lvSeek(LV.T + (c === 'KeyL' ? fr : -fr)));
+  else if (c === 'KeyL') go(() => { if (e.repeat) return; const r = LV.playing && LV.rate > 0 ? Math.min(8, LV.rate * 2) : 1; lvPlay(true, r); });
+  else if (c === 'KeyJ') go(() => { if (e.repeat) return; const r = LV.playing && LV.rate < 0 ? Math.max(-8, LV.rate * 2) : -1; lvPlay(true, r); });
+  else if (c === 'ArrowLeft') go(() => { if (LV.playing) lvPlay(false); lvSeek(LV.T - (e.shiftKey ? 1 : fr)); });
+  else if (c === 'ArrowRight') go(() => { if (LV.playing) lvPlay(false); lvSeek(LV.T + (e.shiftKey ? 1 : fr)); });
+  else if (c === 'ArrowUp') go(() => jumpEdit(-1));
+  else if (c === 'ArrowDown') go(() => jumpEdit(1));
+  else if (c === 'KeyB') go(bladeAtPlayhead);
+  else if (c === 'Delete' || c === 'Backspace') go(() => deleteClip(sel.clip));
+  else if (c === 'BracketLeft') go(() => trimToPlayhead('in'));
+  else if (c === 'BracketRight') go(() => trimToPlayhead('out'));
+  else if ((c === 'Comma' || c === 'Period') && sel.end) go(() => { trimBy(sel.clip, sel.end, (c === 'Comma' ? -1 : 1) * fr * (e.shiftKey ? 10 : 1), false); commitClips(); });
+  else if (c === 'Minus') go(() => setZoom(1));
+  else if (c === 'Equal') go(() => setZoom(-1));
 });
 addEventListener('resize', () => { if (LV.pl) lvDraw(); });
+document.addEventListener('keyup', e => { if (e.code === 'KeyK') LV.kHeld = false; });
+addEventListener('blur', () => { LV.kHeld = false; });
 
 // --- check summary under the editor
 async function loadCheckSummary(run) {
@@ -1313,15 +1658,19 @@ function drawCheck(c, info) {
   el.innerHTML = `<div class="vmeta"><span class="badge">${c.final_seconds}초</span>${info.sync ? `<span class="badge">싱크 보정 ${Math.round((info.sync.offset_s || 0) * 1000)}ms</span>` : ''}${c.ok ? '<span class="badge ok">✓ 검사 통과</span>' : '<span class="badge err">✗ 검사에 걸린 것이 있습니다</span>'}<span class="hint">고치면 바로 다시 검사합니다. 최종 영상은 ⑥에서 만듭니다.</span></div>
     <ul class="check">${c.errors.map(x => li('e', '✗', esc(x))).join('')}${c.warnings.map(x => li('w', '!', esc(x))).join('')}${(c.coverage || []).map(f => li(f.shown ? 'y' : 'e', f.shown ? '✓' : '✗', `<b>${esc(f.id)}</b> ${f.shown ? `<span class="hint">${f.at}초에 나옴</span>` : '빠짐'}`)).join('')}</ul>`;
 }
-async function loadSceneList(run) {
+async function loadSceneList(run, fresh) {
   // the list under the editor: thumbnails, ↑↓, other takes, cut/restore
-  const info = S.runInfo && S.runInfo.run === run ? S.runInfo : await api(`/api/runs/${run}/info`).catch(() => null);
+  const info = !fresh && S.runInfo && S.runInfo.run === run ? S.runInfo : await api(`/api/runs/${run}/info`).catch(() => null);
   if (!info || !$('#scenesBox') || LV.run !== run) return;
   S.runInfo = info;
   $('#scenesBox').innerHTML = `<div class="scenes-h"><b>장면</b><span class="hint">↑↓ 순서 · 🎞 다른 녹화의 장면 · ⊘ 빼기/되살리기 — 다시 찍지 않습니다</span></div><div class="scenes" id="scenes">${info.steps.map((s, i, all) => `<div class="srow ${s.output ? '' : 'drop'}" data-step="${esc(s.id)}" ${s.output ? `data-a="${s.output[0]}" data-b="${s.output[1]}"` : 'title="빠진 장면"'}>${thumb(s.from || run, s.id)}<div class="c">${esc(s.caption) || '<span class="hint">자막 없음</span>'}<small>${esc(s.id)}${s.output ? '' : ' · 빠짐'}${s.from ? ` · <span class="from" title="${esc(s.from)}">🎞 ${esc(s.from.split('/').pop())} 녹화</span>` : ''}</small></div><span class="tm">${s.output ? fmt(s.output[0]) : '—'}</span><span class="sc"><button class="icon ghost" data-mv="-1" title="앞으로" ${i ? '' : 'disabled'}>↑</button><button class="icon ghost" data-mv="1" title="뒤로" ${i < all.length - 1 ? '' : 'disabled'}>↓</button><button class="icon ghost${s.from ? ' on' : ''}" data-tk title="다른 녹화의 장면 쓰기">🎞</button><button class="icon ghost" data-dr="${s.output ? 1 : 0}" title="${s.output ? '이 장면 빼기' : '되살리기'}">${s.output ? '⊘' : '↺'}</button></span></div>`).join('')}</div>`;
   document.querySelectorAll('#scenes .srow[data-a]').forEach(r => r.onclick = () => lvSeek(+r.dataset.a + 0.05));
   document.querySelectorAll('#scenes [data-dr]').forEach(b => b.onclick = e => { e.stopPropagation(); const step = b.closest('.srow').dataset.step; lvEdit({op: 'drop', step, drop: b.dataset.dr === '1'}, b.dataset.dr === '1' ? '장면을 뺐습니다' : '장면을 되살렸습니다'); });
   bindScenes(run, null);
+  if (LV.pl && LV.pl.clips_mode) {  // a hand-made cut decides order and length now
+    document.querySelectorAll('#scenes .sc button').forEach(b => { b.disabled = true; b.title = '손으로 만든 컷을 쓰는 중에는 위 타임라인에서 고칩니다'; });
+    $('#scenesBox .scenes-h .hint').textContent = '손으로 만든 컷을 쓰는 중입니다. 순서·길이는 위 타임라인에서 고치고, “자동 컷으로”를 누르면 이 목록으로 다시 고칠 수 있습니다.';
+  }
 }
 
 // ---------------------------------------------------------------- jobs

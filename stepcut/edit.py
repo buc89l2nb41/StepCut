@@ -175,21 +175,26 @@ def plan(run: dict, info: dict) -> dict:
     srcs = [main]
     src_of: dict[str, int] = {}
 
+    def src_index(ref: str | None) -> int:
+        """Index in srcs of a recording (None / "" = this one), loading it the first time."""
+        if not ref:
+            return 0
+        d = borrowed_run(run["dir"], ref)
+        k = next((i for i, x in enumerate(srcs) if x["run"]["dir"] == d), None)
+        if k is None:
+            other = load_run(d)
+            srcs.append(_source(other, probe(other["video"]), g))
+            k = len(srcs) - 1
+        return k
+
     def source_for(sid: str) -> int:
         """Index in srcs of the recording a step's footage comes from (steps.<id>.from)."""
         if sid in src_of:
             return src_of[sid]
         ref = (over.get(sid) or {}).get("from")
-        k = 0
-        if ref:
-            d = borrowed_run(run["dir"], ref)
-            k = next((i for i, x in enumerate(srcs) if x["run"]["dir"] == d), None)
-            if k is None:
-                other = load_run(d)
-                srcs.append(_source(other, probe(other["video"]), g))
-                k = len(srcs) - 1
-            if sid not in srcs[k]["index"]:
-                raise ValueError(f"step '{sid}' is not in {ref}")
+        k = src_index(ref)
+        if ref and sid not in srcs[k]["index"]:
+            raise ValueError(f"step '{sid}' is not in {ref}")
         src_of[sid] = k
         return k
 
@@ -199,12 +204,33 @@ def plan(run: dict, info: dict) -> dict:
 
     raw: list[dict] = []
 
-    def add(a, b, sp, sid, k):
+    def add(a, b, sp, sid, k, clip=None):
         if b - a > 1e-3:
-            raw.append({"a": a, "b": b, "speed": sp, "step": sid, "src": k})
+            raw.append({"a": a, "b": b, "speed": sp, "step": sid, "src": k, "clip": clip})
 
     order = output_order([s["id"] for s in steps], ed.get("order"))
-    for sid in order:
+    # clips: a cut list made by hand in the editor ([{in, out, speed?, from?}, ...], source seconds, in
+    # video order). It replaces the automatic cut (order, drop, trim, wait, from); captions, zoom and
+    # coverage still follow the steps, found by where each piece sits in its recording.
+    clips = ed.get("clips") or []
+    for ci, c in enumerate(clips):
+        k = src_index(c.get("from"))
+        x = srcs[k]
+        a = max(0.0, float(c["in"]))
+        b = min(float(c["out"]), x["info"]["duration"] or 1e9)
+        sp = float(c.get("speed") or 1.0)
+        last = None
+        for i, st in enumerate(x["steps"]):
+            s0 = st["t_start"] if i else -1e9
+            s1 = x["steps"][i + 1]["t_start"] if i + 1 < len(x["steps"]) else 1e9
+            p0, p1 = max(a, s0), min(b, s1)
+            if p1 <= p0:
+                continue
+            sid = st["id"] if st["id"] in main["index"] else (last or steps[0]["id"])
+            last = sid
+            src_of.setdefault(sid, k)
+            add(p0, p1, sp, sid, k, ci)
+    for sid in ([] if clips else order):
         o = over.get(sid) or {}
         if o.get("drop"):
             continue
@@ -270,11 +296,13 @@ def plan(run: dict, info: dict) -> dict:
 
         def odur(f0, f1, sp=r["speed"], sf=sf):  # output frames for source frames f0..f1
             return max(1, round((f1 - f0) * fps / sf / sp))
-        if segs and segs[-1]["src"] == k and segs[-1]["speed"] == r["speed"] and segs[-1]["src_out"] == fi:
+        # pieces that touch become one segment, but two hand-made clips stay two (a blade cut stays)
+        if (segs and segs[-1]["src"] == k and segs[-1]["speed"] == r["speed"] and segs[-1]["src_out"] == fi
+                and segs[-1].get("clip") == r["clip"]):
             segs[-1]["src_out"] = fo
             segs[-1]["out_dur"] = odur(segs[-1]["src_in"], fo)
         else:
-            segs.append({"src": k, "src_in": fi, "src_out": fo, "speed": r["speed"],
+            segs.append({"src": k, "src_in": fi, "src_out": fo, "speed": r["speed"], "clip": r["clip"],
                          "out_in": out, "out_dur": odur(fi, fo),
                          "kind": "wait" if r["speed"] != 1.0 else "show"})
         out = segs[-1]["out_in"] + segs[-1]["out_dur"]
@@ -464,7 +492,7 @@ def plan(run: dict, info: dict) -> dict:
         "global": g, "sync": sync, "offset_s": off,
         "sources": [{"run": str(x["run"]["dir"]), "video": str(x["run"]["video"]), "width": x["info"]["width"],
                      "height": x["info"]["height"], "fps": x["fps"], "frame": x["info"]["frame"]} for x in srcs],
-        "order": order, "taken_from": {sid: srcs[k]["run"]["dir"].parent.name + "/" + srcs[k]["run"]["dir"].name
+        "order": order, "clips": bool(clips), "taken_from": {sid: srcs[k]["run"]["dir"].parent.name + "/" + srcs[k]["run"]["dir"].name
                                        for sid, k in src_of.items() if k},
         "failed_shown": [sid for sid in step_out if not src_step(sid).get("ok", True)],
         "segments": segs, "markers": markers, "captions": captions, "zoom_groups": groups, "mosaics": mosaics,
