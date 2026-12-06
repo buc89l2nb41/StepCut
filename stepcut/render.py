@@ -273,6 +273,31 @@ def poster(run_dir: Path, at: float, video: Path | None = None) -> str:
     return str(p)
 
 
+def _scan_video(video: Path, out_dir: Path) -> list[str]:
+    """Black and frozen stretches in a rendered video. Decoding the whole file takes seconds, so the result is
+    kept in out/scan.json and reused until that video file changes (the UI checks a run every time it opens it)."""
+    import json
+    st = video.stat()
+    key = {"video": video.name, "mtime": st.st_mtime_ns, "size": st.st_size}
+    cache = out_dir / "scan.json"
+    try:
+        old = json.loads(cache.read_text(encoding="utf-8"))
+        if {k: old.get(k) for k in key} == key:
+            return list(old["warnings"])
+    except (OSError, ValueError, KeyError):
+        pass
+    res = subprocess.run([FFMPEG, "-hide_banner", "-i", str(video), "-vf",
+                          "blackdetect=d=0.5:pix_th=0.05,freezedetect=n=0.002:d=6", "-an", "-f", "null", "-"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    found = [f"black frames {m[1]}s-{m[2]}s" for m in re.finditer(r"black_start:([\d.]+) black_end:([\d.]+)", res)]
+    found += [f"frozen picture for 6s+ from {m[1]}s" for m in re.finditer(r"freeze_start: ([\d.]+)", res)]
+    try:
+        cache.write_text(json.dumps({**key, "warnings": found}, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+    return found
+
+
 def check(run_dir: Path, video: Path | None = None) -> dict:
     run = load_run(run_dir)
     info = probe(run["video"])
@@ -340,13 +365,7 @@ def check(run_dir: Path, video: Path | None = None) -> dict:
         notes.append("black/frozen frame check waits for the final video (edit changed since the last render)")
         video = None
     if video:
-        res = subprocess.run([FFMPEG, "-hide_banner", "-i", str(video), "-vf",
-                              "blackdetect=d=0.5:pix_th=0.05,freezedetect=n=0.002:d=6", "-an", "-f", "null", "-"],
-                             capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
-        for m in re.finditer(r"black_start:([\d.]+) black_end:([\d.]+)", res):
-            warnings.append(f"black frames {m[1]}s-{m[2]}s")
-        for m in re.finditer(r"freeze_start: ([\d.]+)", res):
-            warnings.append(f"frozen picture for 6s+ from {m[1]}s")
+        warnings += _scan_video(video, out_dir)
     else:
         notes.append("no render yet: black/frozen frame check skipped")
     res = {"ok": not errors, "errors": errors, "warnings": warnings, "notes": notes,

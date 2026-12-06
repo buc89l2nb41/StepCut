@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
+from . import yamlio
 
 from .envfile import load_env
 from .events import EventLog
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def load_scenario(path: Path) -> dict:
     if path.is_dir():
         path = path / "scenario.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = yamlio.loads(path.read_text(encoding="utf-8"))
     if data.get("driver", "web") != "web":
         raise SystemExit(f"driver '{data.get('driver')}' is not implemented yet (MVP: web)")
     for i, step in enumerate(data["steps"]):

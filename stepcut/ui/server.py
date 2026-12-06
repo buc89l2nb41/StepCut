@@ -13,6 +13,7 @@ import secrets
 from pathlib import Path
 
 import yaml
+from .. import yamlio
 from fastapi import Body, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
@@ -31,7 +32,8 @@ def _human(token: str | None) -> None:
 
 
 def _yaml(p: Path) -> dict:
-    return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
+    from ..yamlio import load_file
+    return load_file(p)
 
 
 @app.exception_handler(FileNotFoundError)
@@ -118,10 +120,10 @@ def project(project: str):
     d = project_dir(project)
     brief_t = (d / "brief.yaml").read_text(encoding="utf-8") if (d / "brief.yaml").exists() else ""
     scen_t = (d / "scenario.yaml").read_text(encoding="utf-8") if (d / "scenario.yaml").exists() else ""
-    scen = yaml.safe_load(scen_t) if scen_t else {}
+    scen = yamlio.loads(scen_t) if scen_t else {}
     steps = [{"id": s.get("id"), "do": s.get("do"), "caption": s.get("caption", ""), "feature": s.get("feature"),
               "paid": bool(s.get("paid")), "hold": s.get("hold")} for s in (scen or {}).get("steps", [])]
-    b = yaml.safe_load(brief_t) if brief_t else {}
+    b = yamlio.loads(brief_t) if brief_t else {}
     runs = []
     for ev in core.project_run_events(d):
         r = ev.parent
@@ -139,7 +141,7 @@ def save_file(project: str, name: str, text: str = Body(..., embed=True), x_step
     if name not in ("brief.yaml", "scenario.yaml"):
         raise HTTPException(400, "only brief.yaml / scenario.yaml")
     try:
-        yaml.safe_load(text)
+        yamlio.loads(text)
     except yaml.YAMLError as exc:
         raise HTTPException(400, f"YAML error: {exc}") from exc
     (project_dir(project) / name).write_text(text, encoding="utf-8")

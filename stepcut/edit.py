@@ -25,6 +25,7 @@ from xml.sax.saxutils import quoteattr
 
 import imageio_ffmpeg
 import yaml
+from . import yamlio
 
 from . import events as evlib
 from .sync import measure
@@ -64,12 +65,12 @@ def _deep_merge(base: dict, over: dict) -> dict:
 
 def default_edit(run_dir: Path) -> dict:
     """Initial edit.yaml: scenario `edit:` defaults + titles from brief.yaml."""
-    cfg = yaml.safe_load((run_dir / "scenario.yaml").read_text(encoding="utf-8"))
+    cfg = yamlio.loads((run_dir / "scenario.yaml").read_text(encoding="utf-8"))
     g = {k: v for k, v in (cfg.get("edit") or {}).items() if k not in ("lead_in",)}
     if cfg.get("mosaic"):
         g.setdefault("mosaic", cfg["mosaic"])
     brief_p = run_dir / "brief.yaml"
-    brief = yaml.safe_load(brief_p.read_text(encoding="utf-8")) if brief_p.exists() else {}
+    brief = yamlio.loads(brief_p.read_text(encoding="utf-8")) if brief_p.exists() else {}
     title = brief.get("title") or cfg["project"]
     tagline = brief.get("tagline", "")
     g.setdefault("intro", {}).update({k: v for k, v in {"title": title, "subtitle": tagline}.items()
@@ -84,7 +85,7 @@ def load_edit(run_dir: Path) -> dict:
     p = run_dir / "edit.yaml"
     if not p.exists():
         save_edit(run_dir, default_edit(run_dir))
-    data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    data = yamlio.loads(p.read_text(encoding="utf-8")) or {}
     data.setdefault("global", {})
     data.setdefault("steps", {})
     return data
@@ -104,7 +105,7 @@ def load_run(run_dir: Path) -> dict:
         "dir": run_dir, "log": log,
         "events": evlib.load(run_dir / "events.jsonl"),
         "edit": load_edit(run_dir),
-        "brief": yaml.safe_load(brief_p.read_text(encoding="utf-8")) if brief_p.exists() else {},
+        "brief": yamlio.loads(brief_p.read_text(encoding="utf-8")) if brief_p.exists() else {},
         "video": Path(log["video"]),
     }
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from . import yamlio
 from mcp.server.mcpserver import Image, MCPServer
 
 from .core import (RUNS, approval_state, approve, auto_grant, dry_job, job_state, log_err, project_dir, project_dirs,
@@ -69,7 +70,7 @@ def list_projects() -> list[dict]:
     """Projects that have a demos/<project>/ folder, with scenario approval state."""
     out = []
     for d in project_dirs():
-        brief = yaml.safe_load((d / "brief.yaml").read_text(encoding="utf-8")) if (d / "brief.yaml").exists() else {}
+        brief = yamlio.loads((d / "brief.yaml").read_text(encoding="utf-8")) if (d / "brief.yaml").exists() else {}
         out.append({"project": d.name, "title": brief.get("title", d.name), "repo": brief.get("repo"),
                     "has_scenario": (d / "scenario.yaml").exists(), **approval_state(d),
                     "mode": "ui" if ui_active() else "agent"})
@@ -129,7 +130,7 @@ def set_feature(project: str, feature_id: str, what: str = "", level: str = "mus
     """Add, update or remove a feature to show in brief.yaml. level: must_show | nice_to_show."""
     d = _project_dir(project)
     p = d / "brief.yaml"
-    brief = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {"project": project}
+    brief = yamlio.loads(p.read_text(encoding="utf-8")) if p.exists() else {"project": project}
     for lv in ("must_show", "nice_to_show"):
         brief[lv] = [f for f in brief.get(lv, []) or [] if f.get("id") != feature_id]
     if not remove:
@@ -148,7 +149,7 @@ def write_scenario(project: str, scenario_yaml: str) -> dict:
     """Save a new scenario.yaml (validated). This clears the human approval; run dry_run next."""
     d = _project_dir(project)
     try:
-        data = yaml.safe_load(scenario_yaml)
+        data = yamlio.loads(scenario_yaml)
         assert isinstance(data, dict) and data.get("steps"), "scenario needs a steps list"
         ids = [s.get("id") for s in data["steps"]]
         assert len(ids) == len(set(ids)), "step ids must be unique"

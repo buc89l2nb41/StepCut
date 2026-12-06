@@ -20,6 +20,7 @@ from pathlib import Path
 
 import yaml
 
+from .yamlio import load_file
 from .core import approval_state, project_run_events, run_id, scenario_hash, slug
 
 STEPS = [
@@ -33,7 +34,7 @@ STEPS = [
 
 
 def _yaml(p: Path) -> dict:
-    return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
+    return load_file(p)
 
 
 def _sha(p: Path) -> str | None:
@@ -65,7 +66,7 @@ def project_runs(d: Path) -> list[Path]:
     out = []
     for ev in project_run_events(d):
         r = ev.parent
-        s = _yaml(r / "summary.json") if (r / "summary.json").exists() else {}
+        s = json.loads((r / "summary.json").read_text(encoding="utf-8")) if (r / "summary.json").exists() else {}
         if s.get("recorder") in (None, "playwright") or not s.get("ok", True):
             continue
         out.append(r)
@@ -172,7 +173,7 @@ def carry_edits(new_run: Path, log=print) -> dict | None:
     for r in sorted(proj.iterdir(), key=lambda p: p.name, reverse=True):
         if r == new_run or not r.is_dir() or r.name >= new_run.name or not (r / "edit.yaml").exists():
             continue
-        s = _yaml(r / "summary.json") if (r / "summary.json").exists() else {}
+        s = json.loads((r / "summary.json").read_text(encoding="utf-8")) if (r / "summary.json").exists() else {}
         if s.get("recorder") in (None, "playwright"):
             continue
         prev = r

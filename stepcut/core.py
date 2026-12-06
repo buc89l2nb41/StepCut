@@ -98,11 +98,11 @@ def project_run_events(d: Path) -> list[Path]:
 
     Recordings go to runs/<slug(scenario.project)>/, so look there as well as under the brief's
     project name: an agent may write the scenario with a different project value."""
-    import yaml
+    from .yamlio import load_file
     names: dict[str, str] = {}
     for f in ("brief.yaml", "scenario.yaml"):
         p = d / f
-        data = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
+        data = load_file(p)
         name = slug(str(data.get("project") or d.name))
         names.setdefault(name.lower(), name)  # one folder on Windows whatever the case
     found = {e.resolve(): e for n in names.values() for e in RUNS.glob(f"{n}/*/events.jsonl")}

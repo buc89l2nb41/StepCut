@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import yaml
+from . import yamlio
 
 from .core import DEMOS, project_dir
 from .edit import FFMPEG, probe
@@ -20,7 +21,7 @@ USES = ("pacing", "must_look_like", "captions", "style", "info")
 
 def _brief(d: Path) -> tuple[Path, dict]:
     p = d / "brief.yaml"
-    return p, (yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}) or {}
+    return p, (yamlio.loads(p.read_text(encoding="utf-8")) if p.exists() else {}) or {}
 
 
 def kind_of(path: Path) -> str:
