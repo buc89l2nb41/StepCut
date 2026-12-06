@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from .core import RUNS, approval_state, run_id, scenario_hash, slug
+from .core import approval_state, project_run_events, run_id, scenario_hash, slug
 
 STEPS = [
     ("brief", "무엇을 보여 줄까"),
@@ -62,9 +62,8 @@ def dry_state(d: Path) -> dict:
 # ------------------------------------------------------------------ runs
 def project_runs(d: Path) -> list[Path]:
     """Real recordings (not test runs) of a project, newest first."""
-    b = _yaml(d / "brief.yaml")
     out = []
-    for ev in RUNS.glob(f"{slug(b.get('project', d.name))}/*/events.jsonl"):
+    for ev in project_run_events(d):
         r = ev.parent
         s = _yaml(r / "summary.json") if (r / "summary.json").exists() else {}
         if s.get("recorder") in (None, "playwright") or not s.get("ok", True):
@@ -108,6 +107,7 @@ def stage(d: Path, run: str | None = None) -> dict:
     if chosen is None:
         chosen = next((r for r in runs if _sha(r / "scenario.yaml") == sha), runs[0] if runs else None)
     rs = run_state(chosen, sha) if chosen else None
+    recorded = bool(rs and rs["current"])
 
     st = {
         "brief": {"done": bool(must), "note": f"꼭 보여 줄 기능 {len(must)}개" if must else "꼭 보여 줄 기능을 정해 주세요"},
@@ -115,8 +115,11 @@ def stage(d: Path, run: str | None = None) -> dict:
                      "note": ("시나리오가 아직 없습니다" if not scen.get("steps") else
                               f"시나리오에 빠진 기능: {', '.join(missing)}" if missing else
                               f"단계 {len(scen['steps'])}개, 꼭 보여 줄 기능 모두 포함")},
-        "dry": {"done": dry["passed"], "stale": dry.get("stale", False),
+        # a finished recording of this scenario has run every step for real, so it counts as a pass
+        # (recordings made from the CLI or an agent never wrote .dryrun.json)
+        "dry": {"done": dry["passed"] or recorded, "stale": dry.get("stale", False) and not recorded,
                 "note": ("지금 시나리오로 모든 단계 통과" if dry["passed"] else
+                         "지금 시나리오로 찍은 녹화가 있어 통과로 봅니다" if recorded else
                          "시나리오가 바뀌어 다시 시험해야 합니다" if dry.get("stale") else
                          f"실패한 단계: {', '.join(dry.get('failed') or []) or dry.get('error') or '?'}" if dry.get("ran") else
                          "아직 시험하지 않았습니다")},
@@ -182,11 +185,16 @@ def carry_edits(new_run: Path, log=print) -> dict | None:
     ids = {s["id"] for s in json.loads((new_run / "log.json").read_text(encoding="utf-8")).get("steps", [])}
     fresh = default_edit(new_run)
     g = {**fresh["global"], **(old.get("global") or {})}
-    kept = {k: v for k, v in (old.get("steps") or {}).items() if k in ids}
+    # footage borrowed from older takes stays with the old recording: the new one has its own
+    kept = {k: {kk: vv for kk, vv in v.items() if kk != "from"} for k, v in (old.get("steps") or {}).items()
+            if k in ids and isinstance(v, dict)}
+    kept = {k: v for k, v in kept.items() if v}
     # the scenario's own per-step edits stay; earlier hand edits win where both set a key
     steps = {k: {**(fresh["steps"].get(k) or {}), **(kept.get(k) or {})} for k in {*fresh["steps"], *kept}}
     skipped = sorted(k for k in (old.get("steps") or {}) if k not in ids)
     data = {"global": g, "steps": steps, "carried_from": run_id(prev), "carry_skipped": skipped}
+    if old.get("order"):
+        data["order"] = [x for x in old["order"] if x in ids]
     save_edit(new_run, data)
     with (new_run / "edit_history.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"at": time.time(), "op": "carry_edits", "from": run_id(prev),

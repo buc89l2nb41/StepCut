@@ -93,6 +93,22 @@ def slug(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "", name) or "project"
 
 
+def project_run_events(d: Path) -> list[Path]:
+    """events.jsonl of every run of a project, newest first.
+
+    Recordings go to runs/<slug(scenario.project)>/, so look there as well as under the brief's
+    project name: an agent may write the scenario with a different project value."""
+    import yaml
+    names: dict[str, str] = {}
+    for f in ("brief.yaml", "scenario.yaml"):
+        p = d / f
+        data = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
+        name = slug(str(data.get("project") or d.name))
+        names.setdefault(name.lower(), name)  # one folder on Windows whatever the case
+    found = {e.resolve(): e for n in names.values() for e in RUNS.glob(f"{n}/*/events.jsonl")}
+    return sorted(found.values(), key=lambda e: e.parent.name, reverse=True)
+
+
 def log_err(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
@@ -175,6 +191,43 @@ def approve(d: Path, allow_paid: bool = False, by: str = "cli") -> dict:
          "at": datetime.now().isoformat(timespec="seconds"), "by": by}
     (d / ".approval.json").write_text(json.dumps(a, indent=2), encoding="utf-8")
     return approval_state(d)
+
+
+# ------------------------------------------------------------------ one-request mode
+AUTO_HOURS = 6  # how long a human "start" lets the agent record on its own
+
+
+def save_proposal(d: Path, summary: str, features: list, paid: list, minutes: int | None) -> dict:
+    """The agent's plan before it starts, shown to the human as a start card in the UI."""
+    prop = {"summary": summary, "features": features, "paid": paid, "minutes": minutes,
+            "at": datetime.now().isoformat(timespec="seconds")}
+    (d / ".proposal.json").write_text(json.dumps(prop, ensure_ascii=False, indent=2), encoding="utf-8")
+    return prop
+
+
+def proposal(d: Path) -> dict | None:
+    p = d / ".proposal.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def grant_auto(d: Path, allow_paid: bool) -> dict:
+    """Human-only (UI start button): the agent may now approve and record this project by itself."""
+    g = {"allow_paid": bool(allow_paid), "at": datetime.now().isoformat(timespec="seconds"), "by": "ui"}
+    (d / ".auto.json").write_text(json.dumps(g, indent=2), encoding="utf-8")
+    return g
+
+
+def auto_grant(d: Path) -> dict | None:
+    """The human's start grant if it is still fresh, else None."""
+    p = d / ".auto.json"
+    if not p.exists():
+        return None
+    g = json.loads(p.read_text(encoding="utf-8"))
+    try:
+        age = (datetime.now() - datetime.fromisoformat(g["at"])).total_seconds()
+    except (KeyError, ValueError):
+        return None
+    return g if age < AUTO_HOURS * 3600 else None
 
 
 # ------------------------------------------------------------------ jobs

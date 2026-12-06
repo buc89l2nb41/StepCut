@@ -17,8 +17,8 @@ from typing import Any
 import yaml
 from mcp.server.mcpserver import Image, MCPServer
 
-from .core import (RUNS, approval_state, dry_job, job_state, log_err, project_dir, project_dirs, record_job,
-                   run_dir, start_job, ui_active)
+from .core import (RUNS, approval_state, approve, auto_grant, dry_job, job_state, log_err, project_dir, project_dirs,
+                   record_job, run_dir, save_proposal, start_job, ui_active)
 
 mcp = MCPServer(
     "stepcut",
@@ -26,7 +26,9 @@ mcp = MCPServer(
         "StepCut records portfolio demo videos of local projects and edits them from a timestamped step log. "
         "Typical flow: get_project -> write_scenario -> dry_run (fix selectors) -> ask the human to approve -> "
         "run_scenario (poll get_job) -> get_run / get_frames -> set_caption / edit_step / set_global -> "
-        "render -> check. Captions are polite Korean (~합니다). Never call paid steps without approval."
+        "render -> check. Captions are polite Korean (~합니다). Never call paid steps without approval. "
+        "Before asking for a new recording, try the edit: set_order changes the scene order, and "
+        "edit_step(take_from=...) reuses a step from another take (step_takes lists them)."
     ),
 )
 
@@ -168,9 +170,16 @@ def write_scenario(project: str, scenario_yaml: str) -> dict:
 # ------------------------------------------------------------------ jobs
 @mcp.tool()
 @_safe
-def get_job(job: str) -> dict:
-    """State of a background job (run_scenario / dry_run): running | done | failed, with its log."""
-    return job_state(job)
+def get_job(job: str, wait_s: int = 0) -> dict:
+    """State of a background job (run_scenario / dry_run): running | done | failed, with its log.
+    wait_s (up to 50) waits that long for the job to finish before answering, instead of polling."""
+    import time
+    deadline = time.monotonic() + max(0, min(int(wait_s or 0), 50))
+    st = job_state(job)
+    while st.get("state") == "running" and time.monotonic() < deadline:
+        time.sleep(1)
+        st = job_state(job)
+    return st
 
 
 @mcp.tool()
@@ -183,21 +192,46 @@ def dry_run(project: str) -> dict:
 
 @mcp.tool()
 @_safe
-def run_scenario(project: str, allow_paid: bool = False, recorder: str = "screen") -> dict:
+def run_scenario(project: str, allow_paid: bool = False, recorder: str = "screen", hidden: bool = False) -> dict:
     """Record the approved scenario (retries failed takes), render a preview and check it.
-    recorder: "screen" (ffmpeg screen capture, full screen app) or "screencast" (browser frames).
-    Requires the human approval of this exact scenario. Returns a job id; poll get_job."""
-    if ui_active():
-        return _err("In the StepCut UI the human starts recording with the Record button. "
-                    "Tell them the plan is ready (dry_run passed) and ask them to press Approve, then Record.")
+    recorder: "screen" (ffmpeg screen capture, full screen app) or "screencast" (browser frames;
+    with hidden=true the browser is not shown, so the human's screen stays free).
+    Requires the human approval of this exact scenario, or the human's start (propose_plan ->
+    start button), which approves the current scenario by itself. Returns a job id; wait with get_job."""
     d = _project_dir(project)
+    grant = auto_grant(d)
+    if grant:  # the human pressed start on the plan: approve what passed the test run, paid only if allowed
+        from .stages import dry_state
+        if not dry_state(d)["passed"]:
+            return _err("run dry_run on the current scenario until every step passes, then record")
+        allow_paid = allow_paid and grant["allow_paid"]
+        if not approval_state(d)["approved"] or (allow_paid and not approval_state(d).get("allow_paid")):
+            approve(d, allow_paid=grant["allow_paid"], by="auto (human start in UI)")
+    elif ui_active():
+        return _err("In the StepCut UI the human starts recording with the Record button, or with the start "
+                    "button of a plan (propose_plan). Tell them the plan is ready and ask them to press it.")
     st = approval_state(d)
     if not st["approved"]:
         why = "changed since approval" if st.get("stale") else "not approved"
         return _err(f"scenario {why}. Ask the human to run: python -m stepcut approve demos/{d.name}")
     if allow_paid and not st.get("allow_paid"):
         return _err(f"paid steps need: python -m stepcut approve demos/{d.name} --allow-paid")
-    return start_job("run", record_job, exclusive=True, d=d, allow_paid=allow_paid, recorder=recorder)
+    return start_job("run", record_job, exclusive=True, d=d, allow_paid=allow_paid, recorder=recorder,
+                     hidden=bool(hidden))
+
+
+@mcp.tool()
+@_safe
+def propose_plan(project: str, summary: str, features: list[str], paid: list[str] | None = None,
+                 minutes: int | None = None) -> dict:
+    """Before making a video from one request: show the human the plan as a start card and stop.
+    summary: one or two Korean sentences on what the video shows; features: what will be shown;
+    paid: steps that would cost money (e.g. "AI 영상 생성 1회 (fal Kling)"), [] if none;
+    minutes: rough time to finish. The human then presses start (with or without paid steps) and
+    the next message says so; from then on work to the end without asking."""
+    d = _project_dir(project)
+    prop = save_proposal(d, summary, features, paid or [], minutes)
+    return {"ok": True, "shown": prop, "next": "end your turn and wait for the human's start message"}
 
 
 @mcp.tool()
@@ -240,13 +274,15 @@ def get_run(run: str) -> dict:
     over = r["edit"].get("steps") or {}
     caps = {c["step"]: c["text"] for c in pl["captions"]}
     steps = []
-    for s in r["log"]["steps"]:
+    pos = {sid: i for i, sid in enumerate(pl["order"])}
+    for s in sorted(r["log"]["steps"], key=lambda s: pos.get(s["id"], 1e9)):
         rng = pl["step_out"].get(s["id"])
         steps.append({"id": s["id"], "do": s["do"], "feature": s.get("feature"), "ok": s.get("ok"),
                       "source": [s["t_start"], s["t_end"]],
                       "output": [round(pl["intro_seconds"] + rng[0] / fps, 2), round(pl["intro_seconds"] + rng[1] / fps, 2)] if rng else None,
-                      "caption": caps.get(s["id"], ""), "override": over.get(s["id"])})
-    return {"run": run, "steps": steps, "global": r["edit"].get("global"), "features": pl["features"],
+                      "caption": caps.get(s["id"], ""), "override": over.get(s["id"]),
+                      "from": pl["taken_from"].get(s["id"])})
+    return {"run": run, "steps": steps, "order": r["edit"].get("order"), "global": r["edit"].get("global"), "features": pl["features"],
             "sync": pl["sync"], "final_seconds": pl["final_seconds"], "intro_seconds": pl["intro_seconds"],
             "zoom_groups": len(pl["zoom_groups"])}
 
@@ -310,12 +346,26 @@ def set_caption(run: str, step: str, text: str) -> dict:
 def edit_step(run: str, step: str, drop: bool | None = None, trim_head: float | None = None,
               trim_tail: float | None = None, speed: float | None = None,
               zoom: float | bool | None = None, caption_at: str | None = None,
+              take_from: str | None = None, caption_pos: list[float] | None = None,
               reset: bool = False) -> dict:
     """Per-step edit: drop the step, trim seconds from its head/tail, play it at a speed,
     set zoom (false = no zoom, number = zoom scale), caption_at (start = when the step begins,
-    action = just before its click; click/select/upload default to action). reset=true clears overrides."""
+    action = just before its click; click/select/upload default to action).
+    take_from = another recording's run id (see list_runs / step_takes): use that take's footage for
+    this step instead of re-recording; "" goes back to this recording.
+    caption_pos = [x, y] as parts of the picture (0-1) where the caption's bottom centre sits; [] = default.
+    reset=true clears overrides."""
     if step not in _step_ids(run):
         return _err(f"unknown step {step}")
+    if take_from:
+        try:
+            other = _run_dir(take_from)
+        except FileNotFoundError as exc:
+            return _err(str(exc))
+        if other == _run_dir(run):
+            take_from = ""
+        elif step not in _step_ids(take_from):
+            return _err(f"step {step} is not in {take_from}")
     vals = {k: v for k, v in {"drop": drop, "trim_head": trim_head, "trim_tail": trim_tail,
                               "speed": speed, "zoom": zoom, "caption_at": caption_at}.items() if v is not None}
 
@@ -323,9 +373,63 @@ def edit_step(run: str, step: str, drop: bool | None = None, trim_head: float | 
         if reset:
             data["steps"].pop(step, None)
             return f"{step} reset"
-        data["steps"].setdefault(step, {}).update(vals)
-        return f"{step}: {vals}"
-    return _edit_change(run, "edit_step", {"step": step, **vals, "reset": reset}, ch)
+        cur = data["steps"].setdefault(step, {})
+        cur.update(vals)
+        if caption_pos is not None:
+            if caption_pos:
+                cur["caption_pos"] = [round(min(1, max(0, float(v))), 4) for v in caption_pos[:2]]
+            else:
+                cur.pop("caption_pos", None)
+        if take_from is not None:
+            if take_from:
+                cur["from"] = take_from
+            else:
+                cur.pop("from", None)
+        if not cur:
+            data["steps"].pop(step)
+        return f"{step}: {vals}" + (f", from {take_from or 'this recording'}" if take_from is not None else "")
+    return _edit_change(run, "edit_step", {"step": step, **vals, "take_from": take_from, "reset": reset}, ch)
+
+
+@mcp.tool()
+@_safe
+def set_order(run: str, order: list[str]) -> dict:
+    """Scene order in the video, by step id, without re-recording. Listed steps come first in that
+    order, the rest follow in recorded order. [] goes back to the recorded order."""
+    ids = _step_ids(run)
+    bad = [x for x in order if x not in ids]
+    if bad:
+        return _err(f"unknown steps {bad}")
+
+    def ch(data):
+        if order:
+            data["order"] = list(dict.fromkeys(order))
+        else:
+            data.pop("order", None)
+        return f"order = {data.get('order', 'as recorded')}"
+    return _edit_change(run, "set_order", {"order": order}, ch)
+
+
+@mcp.tool()
+@_safe
+def step_takes(run: str, step: str) -> list[dict]:
+    """Other recordings of the same project that have this step, newest first: candidates for
+    edit_step(take_from=...). ok = the step worked there; seconds = how long it ran."""
+    d = _run_dir(run)
+    out = []
+    for o in sorted(d.parent.iterdir(), key=lambda p: p.name, reverse=True):
+        if o == d or not (o / "log.json").exists() or not (o / "events.jsonl").exists():
+            continue
+        st = next((s for s in json.loads((o / "log.json").read_text(encoding="utf-8")).get("steps", [])
+                   if s.get("id") == step), None)
+        if not st:
+            continue
+        s = json.loads((o / "summary.json").read_text(encoding="utf-8")) if (o / "summary.json").exists() else {}
+        if s.get("recorder") in (None, "playwright"):
+            continue  # test runs are low-quality footage
+        out.append({"run": f"{o.parent.name}/{o.name}", "ok": st.get("ok", True), "recorder": s.get("recorder"),
+                    "seconds": round(st["t_end"] - st["t_start"], 2), "caption": st.get("caption", "")})
+    return out
 
 
 @mcp.tool()

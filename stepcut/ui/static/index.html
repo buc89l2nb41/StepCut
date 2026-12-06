@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1218">
 <title>StepCut</title>
 <meta name="stepcut-token" content="__TOKEN__">
 <style>
@@ -180,7 +181,7 @@ details > :not(summary){margin-top:10px}
 .seg-ctl{display:inline-flex;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:3px;gap:2px}
 .seg-ctl label{position:relative;cursor:pointer}
 .seg-ctl input{position:absolute;opacity:0;pointer-events:none}
-.seg-ctl span{display:block;padding:6px 13px;border-radius:8px;font-size:13px;color:var(--dim);transition:all .15s}
+.seg-ctl span{display:block;white-space:nowrap;padding:6px 13px;border-radius:8px;font-size:13px;color:var(--dim);transition:all .15s}
 .seg-ctl label:hover span{color:var(--text)}
 .seg-ctl input:checked + span{background:var(--raise);color:var(--text);box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 2px 8px rgba(0,0,0,.3);font-weight:600}
 .opt{display:grid;grid-template-columns:90px 1fr;gap:12px;align-items:center;margin-bottom:12px}
@@ -195,6 +196,45 @@ video{width:100%;display:block;max-height:460px;background:#000}
 #timeline .mk{position:absolute;bottom:0;width:8px;height:8px;margin-left:-4px;transform:rotate(45deg) translateY(4px);background:var(--ok);border-radius:1px;pointer-events:none}
 #timeline .head{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.7);pointer-events:none}
 .vmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+/* live editor (⑤): the recording played with the edit on top */
+.lv-stage{position:relative;width:100%;background:#000;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.4);cursor:pointer;user-select:none}
+.lv-pic{position:relative;width:100%;overflow:hidden}
+.lv-zoom{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+.lv-zoom video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:0}
+.lv-zoom video.on{opacity:1}
+.lv-mos{position:absolute;display:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(128,128,128,.15)}
+.lv-cap{position:absolute;display:none;transform:translate(-50%,-100%);background:rgba(0,0,0,.6);color:#fff;font-weight:700;line-height:1.3;text-align:center;border-radius:6px;white-space:pre-wrap;cursor:move;outline:none;z-index:2}
+.lv-cap:hover{box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.lv-cap.editing{cursor:text;box-shadow:0 0 0 2px var(--accent);background:rgba(0,0,0,.85)}
+.lv-band{position:relative;background:#0e1014;display:flex;align-items:center}
+.lv-band i{position:absolute;top:50%;transform:translateY(-50%);min-width:2px;background:#2f5bff}
+.lv-cap.band{position:absolute;right:3%;top:50%;transform:translateY(-50%);background:none;text-align:left;border-radius:0;cursor:text;padding:0;color:#f2f3f5}
+.lv-card{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lv-card iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;display:none;pointer-events:none;background:#000}
+.lv-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .2s}
+.lv-ctl{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.lv-ctl .sp{flex:1}
+.lv-time{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--dim);white-space:nowrap}
+.lv-tip{font-size:11.5px}
+.lv-tl{position:relative;margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:5px 0;cursor:pointer;user-select:none;touch-action:none}
+.lv-row{position:relative;height:34px}
+.lv-caps{height:24px;margin-top:4px}
+.lv-scenes .blk{position:absolute;top:0;bottom:0;border-radius:6px;background:hsl(var(--h,200) 45% 32%);color:rgba(255,255,255,.9);font-size:10.5px;font-weight:600;display:flex;align-items:center;padding:0 9px;overflow:hidden;white-space:nowrap;cursor:grab;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);margin-left:1px}
+.lv-scenes .blk span{overflow:hidden;text-overflow:ellipsis}
+.lv-scenes .blk em{font-style:normal;margin-left:3px}
+.lv-scenes .blk.on{box-shadow:inset 0 0 0 2px rgba(255,255,255,.8)}
+.lv-scenes .blk.card{background:repeating-linear-gradient(135deg,#2a2f3a 0 6px,#232833 6px 12px);cursor:pointer;color:var(--dim)}
+.lv-scenes .blk.ghost{opacity:.65;z-index:3;pointer-events:none;box-shadow:0 0 0 2px var(--accent)}
+.lv-scenes .blk.ghost::after{content:attr(data-tip);position:absolute;top:-1px;right:4px;font-size:10px;color:#fff}
+.lv-scenes .eg{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:1}
+.lv-scenes .eg.l{left:0}.lv-scenes .eg.r{right:0}
+.lv-scenes .eg:hover{background:rgba(255,255,255,.35)}
+.lv-caps .cblk{position:absolute;top:0;bottom:0;border-radius:5px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);font-size:10.5px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:text;color:var(--text)}
+.lv-caps .cblk:hover{background:rgba(255,255,255,.18)}
+.lv-caps .cblk.editing{white-space:normal;z-index:4;height:auto;min-height:100%;background:var(--bg);box-shadow:0 0 0 2px var(--accent);overflow:visible}
+.lv-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.7);pointer-events:none;z-index:5}
+#scenesBox{margin-top:14px}
+@media (max-width:860px){.lv-tip{display:none}.lv-scenes .blk{padding:0 5px}.lv-scenes .eg{width:12px}}
 .comment-bar{display:flex;gap:8px;margin-top:12px;padding:6px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2)}
 .comment-bar input{flex:1;border:none;background:transparent;box-shadow:none}
 .comment-bar input:focus{box-shadow:none}
@@ -258,7 +298,18 @@ video{width:100%;display:block;max-height:460px;background:#000}
 .inbox textarea{border:none;background:transparent;resize:none;min-height:44px;max-height:200px;padding:11px 13px 4px;box-shadow:none}
 .inbox textarea:focus{box-shadow:none}
 .inbox .bar2{display:flex;align-items:center;gap:6px;padding:6px 8px 8px}
-#chatinfo{font-size:12px;color:var(--warn)}
+.inbox .bar2 button{white-space:nowrap;flex:none}.inbox .bar2 .hint{overflow:hidden;white-space:nowrap;min-width:0}
+#chathead .ttl span{white-space:nowrap}
+.startcard{border:1px solid rgba(255,77,106,.4);background:linear-gradient(160deg,#1d1720,#151820);border-radius:14px;padding:14px 15px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.startcard .sc-h{font-weight:800;font-size:15px}.startcard .sc-sum{font-size:13.5px}
+.startcard ul{margin:0;padding-left:18px;font-size:13px;color:var(--dim)}
+.sc-paid{border-radius:10px;padding:9px 11px;font-size:13px}.sc-paid.ok{background:var(--ok-soft);color:var(--ok)}.sc-paid.warn{background:var(--warn-soft);color:var(--warn)}.sc-paid ul{color:var(--text);margin-top:4px}
+.sc-act{display:flex;gap:8px;flex-wrap:wrap}.sc-act button{flex:1;justify-content:center;white-space:nowrap}
+.msg.startmsg{align-self:center;font-size:12.5px;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:5px 12px}
+#atchip{align-items:center;gap:8px;margin:0 0 8px;padding:6px 6px 6px 10px;border-radius:10px;background:var(--accent-soft);border:1px solid rgba(255,77,106,.35);font-size:12.5px}
+#atchip #atText{flex:1}#atchip button{width:24px;height:24px;padding:0}
+.askfix{margin-top:10px;font-size:12.5px}
+#liveMeta{display:flex;align-items:center;gap:6px;white-space:nowrap}#liveMeta b{color:var(--warn);font-weight:600}#liveMeta .pulse{width:7px;height:7px;border-radius:50%;background:var(--warn);animation:pulse 1.2s ease-in-out infinite;flex:none}@keyframes pulse{50%{opacity:.25}}
 #send{margin-left:auto}
 main.nochat #chat > :not(#chathead){display:none}
 main.nochat #chathead{flex-direction:column;height:auto;padding:12px 8px;border-bottom:none;gap:14px}
@@ -334,8 +385,67 @@ main.home #chat{display:none}
 .srow .tm{font:12px var(--mono);color:var(--mute)}
 .srow.on .tm{color:var(--accent)}
 .srow.drop{opacity:.45}
+.srow{grid-template-columns:72px 1fr auto auto}
+.srow .sc{display:flex;gap:2px;opacity:.35;transition:opacity .12s}.srow:hover .sc,.srow.on .sc{opacity:1}
+.srow .sc button{width:28px;height:28px;padding:0;font-size:13px}.srow .sc button.on{color:var(--accent);opacity:1}
+.srow .from{color:var(--blue)}
+.scenes-h{display:flex;align-items:baseline;gap:10px;margin-top:16px}.scenes-h b{font-size:13.5px;white-space:nowrap;flex-shrink:0}.scenes-h .hint{font-size:12px}
+.takes{display:flex;flex-wrap:wrap;gap:8px;padding:10px;margin:2px 0 6px 84px;border:1px solid var(--line2);border-radius:12px;background:var(--bg2)}
+.takes>.hint{flex-basis:100%;font-size:12px}
+.take{display:flex;align-items:center;gap:8px;padding:5px 9px 5px 5px;border-radius:10px;font-size:12.5px;text-align:left}
+.take .th{width:64px;height:36px;border-radius:6px;flex:none}.take small{display:block;color:var(--mute);font-size:11px}
+.take.on{border-color:var(--accent);background:var(--accent-soft)}
 @media (max-width:1280px){main{grid-template-columns:220px minmax(420px,1fr) 340px}.pill .lbl{display:none}.pill.current .lbl,.pill.view .lbl{display:inline}}
 @media (max-width:1000px){.grid2{grid-template-columns:1fr}}
+@media (max-width:1100px) and (min-width:861px){main{grid-template-columns:200px minmax(0,1fr) 310px}main.nochat{grid-template-columns:200px 1fr 52px}main.home{grid-template-columns:200px 1fr 0}}
+
+/* ---------- phone: one pane at a time, switched from the tab bar at the bottom */
+#tabbar{display:none}
+@media (max-width:860px){
+  html,body{height:100dvh;overflow:hidden}
+  header{height:54px;gap:10px;padding:0 12px}
+  .brand{font-size:15px}.brand>div:last-child{display:none}
+  #stepbar{justify-content:flex-start}
+  .pill{padding:4px;gap:6px}.pill .lbl,.pill.current .lbl{display:none}.pill.view .lbl{display:inline;padding-right:6px}
+  .sep{width:10px}
+  #status .statpill{padding:4px 9px}#recstate{font-size:0;gap:0}#recstate .dot{margin:0}
+  main,main.nochat,main.home{display:block;height:calc(100dvh - 54px - 60px - env(safe-area-inset-bottom));position:relative}
+  main>aside,main>#stage,main>#chat{position:absolute;inset:0;display:none;border:none}
+  main.m-list>aside,main.m-stage>#stage,main.m-chat>#chat{display:flex}
+  main.m-stage>#stage{display:block}
+  main.home~#tabbar [data-m=chat]{display:none}
+  main.nochat #chat > :not(#chathead){display:flex}
+  main.nochat #chat > #msgs{display:flex}
+  main.nochat #chathead{flex-direction:row;height:56px;padding:12px;border-bottom:1px solid var(--line)}
+  main.nochat #chathead .ttl span,main.nochat #chathead select{display:initial}
+  #chatToggle{display:none}
+  #model{max-width:none;flex:1}
+  .msg{max-width:100%}
+  .wrap{padding:18px 14px 40px}
+  .hero{flex-wrap:wrap;gap:12px}.hero .big-n{width:44px;height:44px;font-size:20px;border-radius:13px}.hero h2{font-size:21px}
+  .hero>div:nth-child(2){flex:1;min-width:0}
+  .hero .cta{width:100%;justify-content:center}
+  .card.action{flex-direction:column;align-items:stretch;gap:14px;padding:18px}
+  .card.action button{width:100%;justify-content:center}
+  .opt{grid-template-columns:1fr;gap:6px}
+  .card{padding:14px}
+  .card h4{flex-wrap:wrap;row-gap:4px}.card h4 .sub{order:3;flex-basis:100%;margin-left:0}
+  .comment-bar{flex-wrap:wrap}.comment-bar input{min-width:0;flex:1 1 160px}.comment-bar button{flex:1 1 100%;justify-content:center}
+  input,select,textarea{font-size:16px}
+  #stage select{max-width:100%;min-width:0}#stage{overflow-x:hidden}
+  .gallery{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .board{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+  .srow{grid-template-columns:56px 1fr auto}.srow .tm{display:none}.srow .sc{opacity:1}
+  .takes{margin-left:0}
+  #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(15,18,24,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);z-index:40}
+  #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:none;background:none;border-radius:0;color:var(--mute);font-size:11px;font-weight:600;padding:0;box-shadow:none;position:relative}
+  #tabbar button svg{width:21px;height:21px}
+  #tabbar button.on{color:var(--text)}#tabbar button.on svg{color:var(--accent)}
+  #tabbar .badge{position:absolute;top:8px;left:calc(50% + 6px);width:8px;height:8px;border-radius:50%;background:var(--warn);display:none}
+  #tabbar .badge.on{display:block;animation:blink 1s infinite}
+  dialog{width:calc(100vw - 24px);max-width:none}
+  #toasts{bottom:calc(72px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
@@ -361,12 +471,12 @@ main.home #chat{display:none}
     <div id="msgs"></div>
     <div id="composer">
       <div class="chips" id="chips"></div>
+      <div id="atchip" style="display:none"><span class="at-ic">🎯</span><span id="atText"></span><button class="icon ghost" id="atClear" title="위치 빼기">×</button></div>
       <div class="inbox">
         <textarea id="input" rows="1" placeholder="에이전트에게 부탁할 것을 적어 주세요"></textarea>
         <div class="bar2">
           <button id="reset" class="ghost" title="대화를 처음부터 다시 시작">새 대화</button>
           <button id="stop" class="ghost">멈추기</button>
-          <span id="chatinfo"></span>
           <span class="hint" style="margin-left:auto"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
           <button class="primary" id="send" style="margin-left:6px">보내기</button>
         </div>
@@ -374,6 +484,11 @@ main.home #chat{display:none}
     </div>
   </section>
 </main>
+<nav id="tabbar" aria-label="화면 바꾸기">
+  <button data-m="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M3.5 9h17M8 4v5"/></svg>프로젝트</button>
+  <button data-m="stage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>단계</button>
+  <button data-m="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z"/></svg>에이전트<i class="badge" id="chatBadge"></i></button>
+</nav>
 <div id="toasts"></div>
 <dialog id="newDlg">
   <form method="dialog">
@@ -396,7 +511,7 @@ const STEP_INFO = {
   scenario: {lead: '어떤 순서로 클릭하고 입력할지, 장면마다 어떤 자막을 넣을지 정합니다.', chips: ['README와 brief를 보고 40초 시나리오 초안을 만들어 줘', '자막을 더 짧고 쉽게 다듬어 줘', '빠진 기능이 들어가게 시나리오를 고쳐 줘']},
   dry: {lead: '보이지 않는 브라우저로 시나리오를 끝까지 돌려 봅니다. 화면을 가리지 않습니다.', chips: ['시험 실행에서 실패한 단계를 고쳐 줘']},
   record: {lead: '시나리오를 승인하고 녹화합니다. 녹화는 처음부터 끝까지 한 번에 찍습니다.', chips: []},
-  polish: {lead: '미리보기를 보며 고칠 곳에 코멘트를 남기면, 에이전트가 고치고 다시 렌더합니다.', chips: ['검사 결과의 경고를 고쳐 줘', '전체적으로 템포를 조금 빠르게 해 줘']},
+  polish: {lead: '편집은 바로 화면에 보입니다. 자막을 고치고 옮기고, 장면을 끌어 순서·길이를 바꾸세요. 말로 고쳐도 됩니다. 렌더는 ⑥에서 한 번만 합니다.', chips: ['검사 결과의 경고를 고쳐 줘', '전체적으로 템포를 조금 빠르게 해 줘']},
   final: {lead: '최종 화질로 렌더하고, 유튜브나 포트폴리오 사이트에 올릴 파일을 준비합니다.', chips: ['인트로/아웃트로 문구를 다듬어 줘']},
 };
 const JOBNAME = {dry: '시험 실행', run: '녹화', render: '렌더'};
@@ -482,12 +597,14 @@ async function openProject(name) {
   S.home = false; S.project = name; S.lastMsgCount = -1; S.follow = true; S.run = null; S.runInfo = null; S.lastJob = null; S.sig = null;
   ls.set('stepcut-project', name);
   drawProjects();
+  if (phone.matches) pane('stage');
   await refresh(); await loadChat();
 }
 function goHome() {
   $('#main').classList.add('home');
   S.project = null; S.home = true; S.stage = null; S.data = null; S.sig = null;
   ls.set('stepcut-project', ''); drawProjects(); renderHome();
+  if (phone.matches) pane('stage');
   $('#msgs').innerHTML = '<div class="empty"><div class="em">💬</div>프로젝트를 고르면 그 프로젝트의 에이전트와 이야기할 수 있습니다.</div>'; S.msgSig = null;
   $('#chips').innerHTML = '';
 }
@@ -519,13 +636,27 @@ async function refresh() {
   renderBar(); renderStage();
 }
 
+// after a hand edit: update the step bar without re-drawing the step (keeps the editor and its position)
+async function refreshStageBar() {
+  if (!S.project) return;
+  try {
+    const [d, st] = await Promise.all([api(`/api/p/${S.project}`), api(`/api/p/${S.project}/stage${S.run ? '?run=' + encodeURIComponent(S.run) : ''}`)]);
+    S.data = d; S.stage = st; S.sig = JSON.stringify([d, st, S.view, S.run]);
+    renderBar();
+    const s = stepOf(S.view), co = document.querySelector('#stage .callout');
+    if (s && co) { co.className = `callout ${s.done ? 'ok' : s.stale ? 'warn' : 'todo'}`; co.querySelector('.ic').textContent = s.done ? '✓' : s.stale ? '!' : '→'; co.querySelector('.msg-t').textContent = s.note; }
+    const nx = document.querySelector('#stage .nav [data-go]:last-child');
+    if (nx && s && nx.dataset.go !== order[order.indexOf(S.view) - 1]) { nx.disabled = !s.done; nx.classList.toggle('go', s.done); }
+  } catch (e) { /* the next refresh will catch up */ }
+}
+
 // ---------------------------------------------------------------- step bar
 function renderBar() {
   const st = S.stage; if (!st) return;
   $('#stepbar').innerHTML = st.steps.map((s, i) => `${i ? `<div class="sep ${st.steps[i - 1].done ? 'done' : ''}"></div>` : ''}<button class="pill ${s.done ? 'done' : ''} ${!s.done && s.stale ? 'stale' : ''} ${s.key === st.current ? 'current' : ''} ${s.key === S.view ? 'view' : ''}" data-k="${s.key}" title="${esc(s.note)} (Alt+${s.n})"><span class="num">${s.done ? '✓' : !s.done && s.stale ? '!' : s.n}</span><span class="lbl">${esc(s.title)}</span></button>`).join('');
   $('#stepbar').querySelectorAll('.pill').forEach(p => p.onclick = () => go(p.dataset.k));
 }
-function go(k) { S.view = k; S.follow = k === S.stage.current; renderBar(); renderStage(); renderChips(); $('#stage').scrollTop = 0; }
+function go(k) { S.view = k; if (k !== 'polish' && $('#atchip')) $('#atchip').style.display = 'none'; S.follow = k === S.stage.current; renderBar(); renderStage(); renderChips(); $('#stage').scrollTop = 0; }
 const stepOf = k => S.stage.steps.find(s => s.key === k);
 const order = ['brief', 'scenario', 'dry', 'record', 'polish', 'final'];
 const reachable = k => order.indexOf(k) <= order.indexOf(S.stage.current);
@@ -562,7 +693,6 @@ function cta(k) {
   if (k === 'scenario' && !s.done) return b('✍️ 초안 부탁하기', 'chip:0');
   if (k === 'record' && !a.approved) return b('✓ 승인하기', '#approve', 'go');
   if (k === 'record' && !s.done) return b('● 녹화 시작', '#record');
-  if (k === 'polish' && !s.done) return b('↻ 다시 렌더', '#renderPrev');
   if (k === 'final' && !r.final_fresh) return b('★ 최종 렌더', '#renderFinal');
   if (k === 'final' && !r.upload_kit) return b('⇪ 업로드 준비', '#kit', 'go');
   return '';
@@ -720,7 +850,7 @@ const noRuns = () => `<div class="card"><div class="empty"><div class="em">🎥<
 function viewPolish() {
   if (!(S.stage.runs || []).length) return noRuns();
   const r = S.stage.run || {};
-  return `<div class="card"><div class="row" style="margin-bottom:14px"><select id="runs">${runOptions()}</select><button id="renderPrev" ${S.job ? 'disabled' : ''}>↻ 미리보기 다시 렌더</button>
+  return `<div class="card"><div class="row" style="margin-bottom:14px"><select id="runs">${runOptions()}</select>
       ${r.carried_from ? `<span class="badge blue">편집을 ${esc(r.carried_from.split('/')[1])} 녹화에서 가져옴</span>` : ''}</div>
       <div id="review"><div class="empty">불러오는 중…</div></div></div>
     <div class="card"><h4>편집으로 못 고칠 때</h4><div class="row">
@@ -730,8 +860,7 @@ function viewPolish() {
 function bindPolish() {
   if (!$('#runs')) return;
   $('#runs').onchange = e => { S.run = e.target.value; S.runInfo = null; refresh(); };
-  $('#renderPrev').onclick = () => startJob(`/api/runs/${S.run}/render`, {quality: 'preview'}, 'render');
-  loadRun(S.run, 'preview');
+  loadLive(S.run, LV.run === S.run);
 }
 
 // ⑥ final
@@ -769,7 +898,9 @@ function bindFinal() {
 async function loadRun(run, prefer) {
   if (!run) return;
   let info;
+  const view = S.view;
   try { info = S.runInfo = await api(`/api/runs/${run}/info`); } catch (e) { $('#review').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (S.view !== view || S.run !== run) return;  // the person moved on while this loaded
   const src = prefer === 'final' ? info.videos.final : (info.videos.preview || info.videos.final);
   if (!src) { $('#review').innerHTML = `<div class="empty"><div class="em">🎞️</div>${prefer === 'final' ? '최종 렌더 전입니다. ★ 최종 렌더를 눌러 주세요.' : '렌더가 없습니다. ↻ 미리보기 다시 렌더를 눌러 주세요.'}</div>`; return; }
   const total = info.final_seconds || 1;
@@ -780,29 +911,417 @@ async function loadRun(run, prefer) {
   const chk = c ? `<ul class="check">${c.errors.map(x => li('e', '✗', esc(x))).join('')}${c.warnings.map(x => li('w', '!', esc(x))).join('')}${(c.coverage || []).map(f => li(f.shown ? 'y' : 'e', f.shown ? '✓' : '✗', `<b>${esc(f.id)}</b> ${f.shown ? `<span class="hint">${f.at}초에 나옴</span>` : '빠짐'}`)).join('')}${c.notes.map(x => li('n', '·', esc(x))).join('')}</ul>` : '';
   $('#review').innerHTML = `<div class="player"><video id="player" src="${src}?v=${Date.now()}" controls preload="metadata"></video></div>
     <div id="timeline">${segs}${marks}<div class="head" id="head"></div></div>
-    ${prefer === 'final' ? '' : `<div class="comment-bar"><span class="at" id="cmtAt">0:00</span><input id="cmt" placeholder="이 위치에서 고칠 점 (예: 자막이 너무 빨라요)"><button class="primary" id="cmtSend">코멘트 보내기</button></div>`}
-    ${prefer === 'final' ? '' : `<div class="scenes" id="scenes">${info.steps.map(s => `<div class="srow ${s.output ? '' : 'drop'}" ${s.output ? `data-a="${s.output[0]}" data-b="${s.output[1]}"` : 'title="잘라 낸 장면"'}>${thumb(run, s.id)}<div class="c">${esc(s.caption) || '<span class="hint">자막 없음</span>'}<small>${esc(s.id)}${s.output ? '' : ' · 잘라 냄'}</small></div><span class="tm">${s.output ? fmt(s.output[0]) : '—'}</span></div>`).join('')}</div>`}
+    ${prefer === 'final' ? '' : `<div class="hint askfix">✏️ 고칠 점은 오른쪽 채팅에 적어 주세요. 영상을 멈춘 위치가 함께 전달되니 “여기 자막 짧게”처럼 말해도 됩니다.</div>`}
+    ${prefer === 'final' ? '' : `<div class="scenes-h"><b>장면</b><span class="hint">↑↓로 순서를 바꾸고, 🎞로 다른 녹화의 장면을 고릅니다. 다시 찍지 않습니다.</span></div><div class="scenes" id="scenes">${info.steps.map((s, i, all) => `<div class="srow ${s.output ? '' : 'drop'}" data-step="${esc(s.id)}" ${s.output ? `data-a="${s.output[0]}" data-b="${s.output[1]}"` : 'title="잘라 낸 장면"'}>${thumb(s.from || run, s.id)}<div class="c">${esc(s.caption) || '<span class="hint">자막 없음</span>'}<small>${esc(s.id)}${s.output ? '' : ' · 잘라 냄'}${s.from ? ` · <span class="from" title="${esc(s.from)}">🎞 ${esc(s.from.split('/').pop())} 녹화</span>` : ''}</small></div><span class="tm">${s.output ? fmt(s.output[0]) : '—'}</span><span class="sc"><button class="icon ghost" data-mv="-1" title="앞으로" ${i ? '' : 'disabled'}>↑</button><button class="icon ghost" data-mv="1" title="뒤로" ${i < all.length - 1 ? '' : 'disabled'}>↓</button><button class="icon ghost${s.from ? ' on' : ''}" data-tk title="다른 녹화의 장면 쓰기">🎞</button></span></div>`).join('')}</div>`}
     <div class="vmeta"><span class="badge">${info.final_seconds}초</span><span class="badge">싱크 보정 ${Math.round((info.sync.offset_s || 0) * 1000)}ms</span><span class="badge">확대 ${info.zoom_groups}곳</span>${c ? (c.ok ? '<span class="badge ok">✓ 검사 통과</span>' : '<span class="badge err">✗ 검사 실패</span>') : ''}${marks ? '<span class="hint">◆ 꼭 보여 줄 기능이 나오는 곳</span>' : ''}</div>${chk}`;
   const v = $('#player');
   const rows = [...document.querySelectorAll('#scenes .srow[data-a]')];
   const shift = 0;  // output times already include the intro
   rows.forEach(r => r.onclick = () => { v.currentTime = +r.dataset.a + shift + 0.05; v.play(); });
+  bindScenes(run, v);
   v.ontimeupdate = () => {
-    $('#head').style.left = (v.currentTime / total * 100) + '%'; const a = $('#cmtAt'); if (a) a.textContent = fmt(v.currentTime);
+    $('#head').style.left = (v.currentTime / total * 100) + '%'; 
     const t = v.currentTime - shift;
     rows.forEach(r => { const on = t >= +r.dataset.a && t < +r.dataset.b; if (on !== r.classList.contains('on')) { r.classList.toggle('on', on); if (on) r.scrollIntoView({block: 'nearest'}); } });
   };
   $('#timeline').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); v.currentTime = (e.clientX - r.left) / r.width * total; };
-  const cs = $('#cmtSend');
-  if (cs) {
-    const sendC = async () => {
-      const text = $('#cmt').value.trim(); if (!text) return;
-      try { await api(`/api/runs/${run}/comment`, {json: {t: v.currentTime, text, project: S.project, model: $('#model').value || null}}); $('#cmt').value = ''; toast('코멘트를 에이전트에게 보냈습니다', 'ok'); openChat(); loadChat(); } catch (e) { fail(e); }
-    };
-    cs.onclick = sendC;
-    $('#cmt').onkeydown = e => { if (e.key === 'Enter') sendC(); };
-    $('#cmt').onfocus = () => v.pause();
+  if (prefer !== 'final') {
+    v.onpause = () => setAt(run, v.currentTime);
+    v.onseeked = () => { if (v.paused) setAt(run, v.currentTime); };
   }
+}
+
+// scene list: reorder / take a step from another recording (shown at once in the live editor)
+function bindScenes(run, v) {
+  document.querySelectorAll('#scenes [data-mv]').forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const step = b.closest('.srow').dataset.step;
+    try { const r = await api(`/api/runs/${run}/scene`, {json: {step, move: +b.dataset.mv}}); toast('장면 순서를 바꿨습니다', 'ok'); await afterEdit(r.check); } catch (err) { fail(err); }
+  });
+  document.querySelectorAll('#scenes [data-tk]').forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const row = b.closest('.srow'), step = row.dataset.step;
+    const old = row.querySelector('.takes'); if (old) { old.remove(); return; }
+    let list;
+    try { list = (await api(`/api/runs/${run}/takes/${encodeURIComponent(step)}`)).takes; } catch (err) { fail(err); return; }
+    const cur = (S.runInfo.steps.find(x => x.id === step) || {}).from || '';
+    const box = document.createElement('div'); box.className = 'takes';
+    box.onclick = ev => ev.stopPropagation();
+    box.innerHTML = `<div class="hint">이 장면을 어느 녹화에서 가져올까요?</div>` +
+      [{run: '', label: '이 녹화 (기본)', ok: true}, ...list].map(t => `<button class="take${t.run === cur ? ' on' : ''}" data-run="${esc(t.run)}">${t.run ? thumb(t.run, step) : thumb(run, step)}<span>${esc(t.label || t.run.split('/').pop())}${t.run ? `<small>${t.ok ? '' : '⚠ 실패한 장면 · '}${t.seconds}초</small>` : ''}</span></button>`).join('') +
+      (list.length ? '' : '<div class="hint">이 장면이 있는 다른 녹화가 없습니다.</div>');
+    row.after(box);
+    box.querySelectorAll('.take').forEach(t => t.onclick = async () => {
+      try { const r = await api(`/api/runs/${run}/scene`, {json: {step, take_from: t.dataset.run}}); toast(t.dataset.run ? '다른 녹화의 장면으로 바꿨습니다' : '이 녹화의 장면으로 되돌렸습니다', 'ok'); S.runInfo = null; await afterEdit(r.check); } catch (err) { fail(err); }
+    });
+  });
+}
+
+// ---------------------------------------------------------------- live editor (⑤)
+// Plays the recording with the edit laid on top (cuts, speed, zoom, captions, cards), so a change
+// shows at once. Rendering an MP4 is only for the final video.
+const LV = {pl: null, run: null, T: 0, playing: false, vids: [], seg: -1, raf: 0, last: 0, busy: false, sel: null};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = e => e * e * (3 - 2 * e);
+
+function lvTotal() { const p = LV.pl; return p.intro_s + p.main + (p.outro ? +p.outro.seconds : 0); }
+function lvMain(T) { return T - LV.pl.intro_s; }
+function lvSegAt(m) { const s = LV.pl.segments; for (let i = 0; i < s.length; i++) if (m >= s[i].at && m < s[i].at + s[i].dur) return i; return -1; }
+
+async function loadLive(run, keepT) {
+  const box = $('#review'); if (!box) return;
+  let pl;
+  try { pl = await api(`/api/runs/${run}/plan`); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (S.view !== 'polish' || S.run !== run || !document.body.contains(box)) return;
+  const sameRun = LV.run === run;
+  lvStop();
+  LV.pl = pl; LV.run = run; LV.seg = -1;
+  if (!(sameRun && keepT)) LV.T = 0;
+  const band = pl.band || 0;
+  LV.band = band;
+  const total = lvTotal();
+  box.innerHTML = `
+    <div class="lv-stage" id="lvStage" style="aspect-ratio:${pl.w}/${pl.h + band}">
+      <div class="lv-pic" id="lvPic" style="height:${pl.h / (pl.h + band) * 100}%">
+        <div class="lv-zoom" id="lvZoom">${pl.sources.map((u, k) => `<video data-k="${k}" src="${u}" preload="auto" muted playsinline></video>`).join('')}
+          ${(pl.mosaics || []).map((m, i) => `<div class="lv-mos" data-i="${i}"></div>`).join('')}</div>
+        ${band ? '' : '<div class="lv-cap" id="lvCap" title="끌어서 옮기기 · 두 번 눌러 고치기"></div>'}
+      </div>
+      ${band ? `<div class="lv-band" style="height:${band / (pl.h + band) * 100}%"><i style="left:${40 / pl.w * 100}%;width:${6 / pl.w * 100}%;height:${Math.max(8, band - 56) / band * 100}%"></i><div class="lv-cap band" id="lvCap" title="두 번 눌러 고치기" style="left:${68 / pl.w * 100}%"></div></div>` : ''}
+      <div class="lv-card" id="lvCard">${Object.entries(pl.cards || {}).map(([k, c]) => `<iframe data-k="${k}" tabindex="-1" sandbox="" srcdoc="${esc(c.html)}" style="width:${c.w}px;height:${c.h}px"></iframe>`).join('')}</div>
+      <div class="lv-big" id="lvBig">▶</div>
+    </div>
+    <div class="lv-ctl">
+      <button class="icon" id="lvPlay" title="재생/멈춤 (Space)">▶</button>
+      <span class="lv-time" id="lvTime">0:00 / ${fmt(total)}</span>
+      <span class="hint lv-tip">자막은 끌어서 옮기고, 두 번 눌러 고칩니다. 장면은 아래에서 끌어 순서를, 양 끝을 끌어 길이를 바꿉니다.</span>
+      <span class="sp"></span>
+      ${band ? '' : '<button class="ghost" id="lvPosAll" title="지금 자막의 위치를 모든 자막에 씁니다" disabled>이 위치를 모든 자막에</button><button class="ghost" id="lvPosReset" title="자막 위치를 기본(아래 가운데)으로">위치 기본</button>'}
+      <button class="ghost" id="lvUndo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
+    </div>
+    <div class="lv-tl" id="lvTl">
+      <div class="lv-row lv-scenes" id="lvScenes"></div>
+      <div class="lv-row lv-caps" id="lvCaps"></div>
+      <div class="lv-head" id="lvHead"></div>
+    </div>
+    <div class="lv-sum" id="lvSum"></div>
+    <div class="hint askfix">✏️ 말로 고치고 싶으면 오른쪽 채팅에 적어 주세요. 멈춘 위치가 함께 전달되니 “여기 자막 짧게”처럼 말해도 됩니다.</div>
+    <div id="scenesBox"></div>`;
+  LV.vids = [...box.querySelectorAll('.lv-zoom video')];
+  drawTimeline();
+  bindLive();
+  lvSeek(Math.min(LV.T, total - 0.05));
+  loadCheckSummary(run);
+  loadSceneList(run);
+}
+
+// --- clock
+function lvEnterSeg(i, off) {
+  const p = LV.pl, sg = p.segments[i];
+  const v = LV.vids[sg.src];
+  LV.vids.forEach(x => { if (x !== v) { x.classList.remove('on'); if (!x.paused) x.pause(); } });
+  v.classList.add('on');
+  const prev = LV.seg >= 0 ? p.segments[LV.seg] : null;
+  const contiguous = prev && LV.seg === i - 1 && prev.src === sg.src && Math.abs(prev.out - sg.in) < 0.04 && off < 0.05;
+  if (!contiguous) v.currentTime = sg.in + off * sg.speed;
+  v.playbackRate = clamp(sg.speed, 0.0625, 16);
+  LV.seg = i;
+  if (LV.playing && v.paused) v.play().catch(() => {});
+}
+function lvSeek(T) {
+  const p = LV.pl; if (!p) return;
+  LV.T = clamp(T, 0, lvTotal());
+  const m = lvMain(LV.T), i = lvSegAt(m);
+  if (i >= 0) { LV.seg = -1; lvEnterSeg(i, m - p.segments[i].at); }
+  else { LV.vids.forEach(v => { v.pause(); }); LV.seg = -1; }
+  if (!LV.playing) LV.vids.forEach(v => v.pause());
+  lvDraw();
+  setAt(LV.run, LV.T);
+}
+function lvPlay(on) {
+  LV.playing = on;
+  $('#lvPlay').textContent = on ? '❚❚' : '▶';
+  $('#lvBig').style.opacity = on ? 0 : '';
+  if (on) {
+    if (LV.T >= lvTotal() - 0.05) lvSeek(0);
+    LV.last = performance.now();
+    const m = lvMain(LV.T), i = lvSegAt(m);
+    if (i >= 0) { LV.seg = -1; lvEnterSeg(i, m - LV.pl.segments[i].at); }
+    cancelAnimationFrame(LV.raf); LV.raf = requestAnimationFrame(lvTick);
+  } else {
+    LV.vids.forEach(v => v.pause());
+    cancelAnimationFrame(LV.raf);
+    setAt(LV.run, LV.T);
+  }
+}
+function lvStop() { LV.playing = false; cancelAnimationFrame(LV.raf); LV.vids.forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); LV.vids = []; }
+function lvTick(now) {
+  if (!LV.playing || !LV.pl) return;
+  if (!$("#lvStage")) { LV.playing = false; LV.vids.forEach(v => v.pause()); return; }
+  const p = LV.pl, dt = (now - LV.last) / 1000; LV.last = now;
+  const m = lvMain(LV.T);
+  if (LV.seg >= 0 && m >= 0 && m < p.main) {
+    const sg = p.segments[LV.seg], v = LV.vids[sg.src];
+    let mm = sg.at + (v.currentTime - sg.in) / sg.speed;
+    if (v.currentTime >= sg.out - 0.01 || mm >= sg.at + sg.dur) {
+      mm = sg.at + sg.dur;
+      LV.T = p.intro_s + mm;
+      if (LV.seg + 1 < p.segments.length) lvEnterSeg(LV.seg + 1, 0);
+      else { v.pause(); LV.seg = -1; }
+    } else LV.T = p.intro_s + Math.max(mm, m);  // never run backwards while a seek settles
+  } else {
+    LV.T += dt;  // cards: wall clock
+    const i = lvSegAt(lvMain(LV.T));
+    if (i >= 0 && LV.seg !== i) lvEnterSeg(i, lvMain(LV.T) - p.segments[i].at);
+  }
+  if (LV.T >= lvTotal()) { LV.T = lvTotal(); lvDraw(); lvPlay(false); return; }
+  lvDraw();
+  LV.raf = requestAnimationFrame(lvTick);
+}
+
+// --- what is on screen at T
+function zoomAt(m) {
+  const p = LV.pl; let z = 1, cx = p.w / 2, cy = p.h / 2, set = false;
+  for (const g of p.zooms) {
+    const r = 0.35;
+    const end = g.cut ? (m < g.b ? 1 : 0) : clamp((g.b - m) / r, 0, 1);
+    const env = Math.min(clamp((m - g.a) / r, 0, 1), end);
+    z += (g.scale - 1) * smooth(env);
+    if (!set && m < g.b) {
+      set = true;
+      const pts = g.points, at = key => {
+        let e = pts[pts.length - 1][key];
+        for (let k = pts.length - 1; k > 0; k--) {
+          const t0 = pts[k - 1].t, t1 = pts[k].t, v0 = pts[k - 1][key], v1 = pts[k][key];
+          if (m < t1) e = v0 + (v1 - v0) * clamp((m - t0) / Math.max(0.05, t1 - t0), 0, 1);
+        }
+        return e;
+      };
+      cx = at('x'); cy = at('y');
+    }
+  }
+  const x0 = clamp(cx - p.w / z / 2, 0, p.w - p.w / z), y0 = clamp(cy - p.h / z / 2, 0, p.h - p.h / z);
+  return {z, x0, y0};
+}
+// an ASS font size is the line height (ascent + descent), not the em size CSS uses
+const ASS_EM = 0.75;
+function capAt(m) { return LV.pl.captions.find(c => m >= c.a && m < c.b) || null; }
+function lvDraw() {
+  const p = LV.pl; if (!p || !$('#lvStage')) return;
+  const T = LV.T, m = lvMain(T), total = lvTotal();
+  const pic = $('#lvPic'), Wd = pic.clientWidth, Hd = pic.clientHeight, k = Wd / p.w;
+  // cards
+  // cards: the same page the render draws, scaled to the player; fades as in the render
+  const inIntro = p.intro && T < p.intro_s, inOutro = p.outro && m >= p.main, sw = $('#lvStage').clientWidth, sh = $('#lvStage').clientHeight;
+  document.querySelectorAll('#lvCard iframe').forEach(f => {
+    const kind = f.dataset.k, on = kind === 'intro' ? inIntro : inOutro;
+    f.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    const c = p.cards[kind], d = +p[kind].seconds, t = kind === 'intro' ? T : m - p.main;
+    f.style.transform = `scale(${sw / c.w},${sh / c.h})`;
+    f.style.opacity = c.fade ? clamp(Math.min(t / 0.3, (d - t) / 0.33), 0, 1) : kind === 'intro' ? clamp((d - t) / 0.35, 0, 1) : clamp(t / 0.35, 0, 1);
+  });
+  // zoom + main fade
+  const zm = zoomAt(Math.max(0, m));
+  $('#lvZoom').style.transform = `translate(${-zm.x0 * k * zm.z}px,${-zm.y0 * k * zm.z}px) scale(${zm.z})`;
+  pic.style.opacity = m < 0 || m > p.main ? 0 : Math.min(1, m / 0.3, (p.main - m) / 0.3);
+  // mosaics
+  document.querySelectorAll('.lv-mos').forEach(el => {
+    const mo = p.mosaics[+el.dataset.i], on = m >= mo.a && m <= mo.b;
+    el.style.display = on ? 'block' : 'none';
+    if (on) Object.assign(el.style, {left: mo.box[0] * k + 'px', top: mo.box[1] * k + 'px', width: mo.box[2] * k + 'px', height: mo.box[3] * k + 'px'});
+  });
+  // caption
+  const capEl = $('#lvCap');
+  if (capEl && !capEl.isContentEditable && !LV.dragCap) {
+    const c = m >= 0 && m < p.main ? capAt(m) : null;
+    capEl.style.display = c && p.subtitles.burn !== false ? 'block' : 'none';
+    if (c) {
+      if (capEl.dataset.step !== c.step || capEl.textContent !== c.text) { capEl.textContent = c.text; capEl.dataset.step = c.step; }
+      if (LV.band) {
+        const H = p.h + LV.band, kh = $('#lvStage').clientHeight / H;
+        capEl.style.fontSize = (p.subtitles.size || Math.round(H * .038)) * kh * ASS_EM + "px";
+      } else {
+        const fs = (p.subtitles.size || 46) * k * ASS_EM;
+        Object.assign(capEl.style, {fontSize: fs + "px", padding: `${14 * k}px`, borderRadius: 0, boxSizing: "content-box", transform: `translate(-50%,calc(-100% + ${14 * k}px))`, maxWidth: (p.w - 440) * k + 'px', fontFamily: `'${p.subtitles.font || 'Malgun Gothic'}',sans-serif`});
+        const pos = c.pos || [0.5, 1 - (p.subtitles.margin || 54) / p.h];
+        capEl.style.left = pos[0] * Wd + 'px'; capEl.style.top = pos[1] * Hd + 'px';
+      }
+    }
+  }
+  // time + playhead
+  $('#lvTime').textContent = `${fmt(T)} / ${fmt(total)}`;
+  $('#lvHead').style.left = (T / total * 100) + '%';
+  document.querySelectorAll('#lvScenes .blk').forEach(b => b.classList.toggle('on', m >= +b.dataset.a && m < +b.dataset.b));
+}
+
+// --- timeline
+function drawTimeline() {
+  const p = LV.pl, total = lvTotal(), pct = t => (t / total * 100) + '%';
+  const shown = p.steps.filter(s => s.output).sort((a, b) => a.output[0] - b.output[0]);
+  const card = (a, d, label) => `<div class="blk card" style="left:${pct(a)};width:${pct(d)}">${label}</div>`;
+  $('#lvScenes').innerHTML = (p.intro ? card(0, p.intro_s, '인트로') : '') + shown.map((s, i) => {
+    const a = s.output[0] - p.intro_s, b = s.output[1] - p.intro_s;
+    return `<div class="blk" data-step="${esc(s.id)}" data-a="${a}" data-b="${b}" style="left:${pct(s.output[0])};width:${pct(s.output[1] - s.output[0])};--h:${(i * 47 + 340) % 360}" title="${esc(s.id)}${s.caption ? ': ' + esc(s.caption) : ''}">
+      <i class="eg l" data-edge="l"></i><span>${esc(s.id)}</span>${s.from ? '<em>🎞</em>' : ''}<i class="eg r" data-edge="r"></i></div>`;
+  }).join('') + (p.outro ? card(p.intro_s + p.main, +p.outro.seconds, '아웃트로') : '');
+  $('#lvCaps').innerHTML = p.captions.map(c => `<div class="cblk" data-step="${esc(c.step)}" style="left:${pct(p.intro_s + c.a)};width:${pct(c.b - c.a)}" title="두 번 눌러 고치기">${esc(c.text)}</div>`).join('')
+    || '<span class="hint" style="padding:4px 8px">자막 없음</span>';
+}
+
+// --- edits
+async function lvEdit(body, msg) {
+  if (LV.busy) return; LV.busy = true;
+  try {
+    const r = await api(`/api/runs/${LV.run}/edit`, {json: body});
+    toast(msg || '고쳤습니다', 'ok');
+    await afterEdit(r.check);
+  } catch (e) { fail(e); } finally { LV.busy = false; }
+}
+async function afterEdit(check) {
+  const wasPlaying = LV.playing;
+  await loadLive(LV.run, true);
+  if (wasPlaying) lvPlay(true);
+  if (check) drawCheck(check);
+  refreshStageBar();
+}
+function bindLive() {
+  const p = LV.pl;
+  $('#lvPlay').onclick = () => lvPlay(!LV.playing);
+  $('#lvStage').onclick = e => { if (e.target.closest('#lvCap')) return; lvPlay(!LV.playing); };
+  const tl = $('#lvTl');
+  const tAt = x => { const r = tl.getBoundingClientRect(); return clamp((x - r.left) / r.width, 0, 1) * lvTotal(); };
+  // scrub on empty timeline / caption row
+  tl.onpointerdown = e => {
+    if (e.target.closest('.blk:not(.card)') || e.target.closest('.cblk')) return;
+    const was = LV.playing; if (was) lvPlay(false);
+    lvSeek(tAt(e.clientX));
+    const mv = ev => lvSeek(tAt(ev.clientX));
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (was) lvPlay(true); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+  // scenes: drag to reorder, edges to trim, click to jump
+  document.querySelectorAll('#lvScenes .blk[data-step]').forEach(b => {
+    b.onpointerdown = e => {
+      e.preventDefault();
+      const step = b.dataset.step, edge = e.target.dataset.edge, x0 = e.clientX, r = tl.getBoundingClientRect();
+      const st = p.steps.find(s => s.id === step), outDur = st.output[1] - st.output[0];
+      const srcDur = st.source ? st.source[1] - st.source[0] : outDur;
+      const ratio = srcDur / Math.max(0.05, outDur);
+      let moved = false;
+      const ghost = b.cloneNode(true); ghost.classList.add('ghost'); b.after(ghost);
+      const mv = ev => {
+        const dx = ev.clientX - x0; if (Math.abs(dx) > 3) moved = true;
+        if (!moved) return;
+        const dpx = dx / r.width * 100;
+        if (edge === 'l') { ghost.style.left = `calc(${b.style.left} + ${dpx}%)`; ghost.style.width = `calc(${b.style.width} - ${dpx}%)`; }
+        else if (edge === 'r') ghost.style.width = `calc(${b.style.width} + ${dpx}%)`;
+        else ghost.style.left = `calc(${b.style.left} + ${dpx}%)`;
+        ghost.dataset.tip = edge ? `${dx > 0 === (edge === 'l') ? '−' : '+'}${Math.abs(dx / r.width * lvTotal()).toFixed(1)}초` : '여기로 옮기기';
+      };
+      const up = ev => {
+        removeEventListener('pointermove', mv); removeEventListener('pointerup', up); ghost.remove();
+        if (!moved) { lvSeek(p.intro_s + +b.dataset.a + 0.02); return; }
+        const dSec = (ev.clientX - x0) / r.width * lvTotal();
+        const ov = st.override || {};
+        // never trim a scene away by dragging: keep at least 0.3 s of it (⊘ drops a scene on purpose)
+        const room = Math.max(0, outDur * ratio - 0.3);
+        if (edge === 'l') lvEdit({op: 'trim', step, trim_head: Math.max(0, (ov.trim_head || 0) + Math.min(dSec * ratio, room))}, `${step} 앞을 ${dSec > 0 ? '잘랐' : '늘렸'}습니다`);
+        else if (edge === 'r') lvEdit({op: 'trim', step, trim_tail: Math.max(0, (ov.trim_tail || 0) + Math.min(-dSec * ratio, room))}, `${step} 뒤를 ${dSec < 0 ? '잘랐' : '늘렸'}습니다`);
+        else {
+          const t = tAt(ev.clientX) - p.intro_s;
+          const others = [...document.querySelectorAll('#lvScenes .blk[data-step]')].filter(x => x !== b);
+          let idx = others.findIndex(x => t < (+x.dataset.a + +x.dataset.b) / 2); if (idx < 0) idx = others.length;
+          const ids = others.map(x => x.dataset.step); ids.splice(idx, 0, step);
+          const order = [...ids, ...p.order.filter(x => !ids.includes(x))];
+          if (JSON.stringify(order) !== JSON.stringify(p.order)) lvEdit({op: 'order', order}, '장면 순서를 바꿨습니다');
+        }
+      };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    };
+  });
+  // captions: double click to type
+  document.querySelectorAll('#lvCaps .cblk').forEach(c => {
+    c.onpointerdown = e => { e.stopPropagation(); lvSeek(p.intro_s + (p.captions.find(x => x.step === c.dataset.step) || {a: 0}).a + 0.02); };
+    c.ondblclick = () => editCaption(c.dataset.step, c);
+  });
+  const cap = $('#lvCap');
+  if (cap) {
+    cap.ondblclick = e => { e.stopPropagation(); if (cap.dataset.step) editCaption(cap.dataset.step, cap); };
+    if (!LV.band) cap.onpointerdown = e => {
+      if (cap.isContentEditable) return;
+      e.stopPropagation(); e.preventDefault();
+      if (LV.playing) lvPlay(false);
+      const pic = $('#lvPic').getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+      const l0 = parseFloat(cap.style.left), t0 = parseFloat(cap.style.top);
+      let moved = false;
+      const mv = ev => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; if (!moved) return; LV.dragCap = true;
+        cap.style.left = clamp(l0 + dx, 0, pic.width) + 'px'; cap.style.top = clamp(t0 + dy, cap.offsetHeight, pic.height) + 'px'; };
+      const up = () => {
+        removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+        if (!moved) { LV.dragCap = false; return; }
+        const pos = [+(parseFloat(cap.style.left) / pic.width).toFixed(4), +(parseFloat(cap.style.top) / pic.height).toFixed(4)];
+        LV.lastPos = pos; const all = $('#lvPosAll'); if (all) all.disabled = false;
+        LV.dragCap = false;
+        lvEdit({op: 'caption_pos', step: cap.dataset.step, pos}, '이 자막의 위치를 옮겼습니다');
+      };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    };
+  }
+  const all = $('#lvPosAll'); if (all) { all.disabled = !LV.lastPos; all.onclick = () => lvEdit({op: 'caption_pos', pos: LV.lastPos}, '모든 자막을 이 위치로 옮겼습니다'); }
+  const rs = $('#lvPosReset'); if (rs) rs.onclick = () => lvEdit({op: 'caption_pos', pos: []}, '자막 위치를 기본으로 되돌렸습니다');
+  $('#lvUndo').onclick = lvUndo;
+}
+async function lvUndo() {
+  if (LV.busy) return; LV.busy = true;
+  try { const r = await api(`/api/runs/${LV.run}/undo`, {json: {}}); toast('되돌렸습니다', 'ok'); await afterEdit(r.check); }
+  catch (e) { fail(e); } finally { LV.busy = false; }
+}
+function editCaption(step, el) {
+  if (LV.playing) lvPlay(false);
+  const c = LV.pl.captions.find(x => x.step === step); if (!c) return;
+  const old = c.text;
+  el.contentEditable = 'plaintext-only'; el.classList.add('editing'); el.textContent = old; el.focus();
+  const sel = getSelection(), rg = document.createRange(); rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg);
+  const done = save => {
+    el.onkeydown = el.onblur = null; el.contentEditable = 'false'; el.classList.remove('editing');
+    const text = el.textContent.replace(/\s+/g, ' ').trim();
+    if (save && text !== old) lvEdit({op: 'caption', step, text}, text ? '자막을 고쳤습니다' : '자막을 지웠습니다');
+    else { el.textContent = old; lvDraw(); }
+  };
+  el.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); done(true); } if (e.key === 'Escape') done(false); e.stopPropagation(); };
+  el.onblur = () => done(true);
+}
+document.addEventListener('keydown', e => {
+  if (!LV.pl || !$('#lvStage') || S.view !== 'polish') return;
+  if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true],[contenteditable=plaintext-only]")) return;
+  if (e.code === 'Space') { e.preventDefault(); lvPlay(!LV.playing); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); lvSeek(LV.T - (e.shiftKey ? 5 : 1)); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); lvSeek(LV.T + (e.shiftKey ? 5 : 1)); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); lvUndo(); }
+});
+addEventListener('resize', () => { if (LV.pl) lvDraw(); });
+
+// --- check summary under the editor
+async function loadCheckSummary(run) {
+  try { const info = await api(`/api/runs/${run}/info`); if (LV.run !== run) return; S.runInfo = info; if (info.check) drawCheck(info.check, info); } catch (e) { /* the editor works without it */ }
+}
+function drawCheck(c, info) {
+  const el = $('#lvSum'); if (!el) return;
+  info = info || S.runInfo || {};
+  const li = (cls, m, t) => `<li class="${cls}"><span class="m">${m}</span><span>${t}</span></li>`;
+  el.innerHTML = `<div class="vmeta"><span class="badge">${c.final_seconds}초</span>${info.sync ? `<span class="badge">싱크 보정 ${Math.round((info.sync.offset_s || 0) * 1000)}ms</span>` : ''}${c.ok ? '<span class="badge ok">✓ 검사 통과</span>' : '<span class="badge err">✗ 검사에 걸린 것이 있습니다</span>'}<span class="hint">고치면 바로 다시 검사합니다. 최종 영상은 ⑥에서 만듭니다.</span></div>
+    <ul class="check">${c.errors.map(x => li('e', '✗', esc(x))).join('')}${c.warnings.map(x => li('w', '!', esc(x))).join('')}${(c.coverage || []).map(f => li(f.shown ? 'y' : 'e', f.shown ? '✓' : '✗', `<b>${esc(f.id)}</b> ${f.shown ? `<span class="hint">${f.at}초에 나옴</span>` : '빠짐'}`)).join('')}</ul>`;
+}
+async function loadSceneList(run) {
+  // the list under the editor: thumbnails, ↑↓, other takes, cut/restore
+  const info = S.runInfo && S.runInfo.run === run ? S.runInfo : await api(`/api/runs/${run}/info`).catch(() => null);
+  if (!info || !$('#scenesBox') || LV.run !== run) return;
+  S.runInfo = info;
+  $('#scenesBox').innerHTML = `<div class="scenes-h"><b>장면</b><span class="hint">↑↓ 순서 · 🎞 다른 녹화의 장면 · ⊘ 빼기/되살리기 — 다시 찍지 않습니다</span></div><div class="scenes" id="scenes">${info.steps.map((s, i, all) => `<div class="srow ${s.output ? '' : 'drop'}" data-step="${esc(s.id)}" ${s.output ? `data-a="${s.output[0]}" data-b="${s.output[1]}"` : 'title="빠진 장면"'}>${thumb(s.from || run, s.id)}<div class="c">${esc(s.caption) || '<span class="hint">자막 없음</span>'}<small>${esc(s.id)}${s.output ? '' : ' · 빠짐'}${s.from ? ` · <span class="from" title="${esc(s.from)}">🎞 ${esc(s.from.split('/').pop())} 녹화</span>` : ''}</small></div><span class="tm">${s.output ? fmt(s.output[0]) : '—'}</span><span class="sc"><button class="icon ghost" data-mv="-1" title="앞으로" ${i ? '' : 'disabled'}>↑</button><button class="icon ghost" data-mv="1" title="뒤로" ${i < all.length - 1 ? '' : 'disabled'}>↓</button><button class="icon ghost${s.from ? ' on' : ''}" data-tk title="다른 녹화의 장면 쓰기">🎞</button><button class="icon ghost" data-dr="${s.output ? 1 : 0}" title="${s.output ? '이 장면 빼기' : '되살리기'}">${s.output ? '⊘' : '↺'}</button></span></div>`).join('')}</div>`;
+  document.querySelectorAll('#scenes .srow[data-a]').forEach(r => r.onclick = () => lvSeek(+r.dataset.a + 0.05));
+  document.querySelectorAll('#scenes [data-dr]').forEach(b => b.onclick = e => { e.stopPropagation(); const step = b.closest('.srow').dataset.step; lvEdit({op: 'drop', step, drop: b.dataset.dr === '1'}, b.dataset.dr === '1' ? '장면을 뺐습니다' : '장면을 되살렸습니다'); });
+  bindScenes(run, null);
 }
 
 // ---------------------------------------------------------------- jobs
@@ -844,29 +1363,58 @@ function renderChips() {
   $('#chips').innerHTML = (STEP_INFO[k].chips || []).map(c => `<span class="chip">${esc(c)}</span>`).join('');
   $('#chips').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#input').value = c.textContent; grow(); $('#input').focus(); });
 }
+function startCard(pr) {
+  const paid = pr.paid || [];
+  return `<div class="startcard"><div class="sc-h">🎬 이렇게 만들까요?</div>
+    <div class="sc-sum">${esc(pr.summary || '')}</div>
+    ${(pr.features || []).length ? `<ul class="sc-f">${pr.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+    <div class="sc-paid ${paid.length ? 'warn' : 'ok'}">${paid.length ? `<b>💳 돈이 드는 단계가 있습니다</b><ul>${paid.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '✓ 돈이 드는 단계는 없습니다'}</div>
+    ${pr.minutes ? `<div class="hint">걸리는 시간: 약 ${pr.minutes}분 · 녹화는 보이지 않는 브라우저에서 해서 화면을 가리지 않습니다</div>` : ''}
+    <div class="sc-act">${paid.length ? `<button class="primary" data-start="1">유료 포함해서 시작</button><button data-start="0">유료 빼고 시작</button>` : `<button class="primary" data-start="0">▶ 시작하기</button>`}</div>
+    <div class="hint">고칠 점이 있으면 시작하지 말고 아래에 적어 주세요. 계획을 다시 만듭니다.</div></div>`;
+}
+function setAt(run, t) {
+  S.at = run && t > 0.05 ? {run, t} : null;
+  const c = $('#atchip'); if (!c) return;
+  c.style.display = S.at && S.view === 'polish' ? 'flex' : 'none';
+  if (S.at) $('#atText').innerHTML = `영상 <b>${fmt(t)}</b> 지점 · “여기”라고 하면 이 장면입니다`;
+}
+$('#atClear').onclick = () => { S.at = null; $('#atchip').style.display = 'none'; };
+function bindStartCard() {
+  document.querySelectorAll('[data-start]').forEach(b => b.onclick = async () => {
+    document.querySelectorAll('[data-start]').forEach(x => x.disabled = true);
+    try { await api(`/api/p/${S.project}/start`, {json: {allow_paid: b.dataset.start === '1', model: $('#model').value || null}}); S.msgSig = null; loadChat(); toast('시작했습니다. 끝까지 알아서 만듭니다', 'ok'); }
+    catch (e) { fail(e); document.querySelectorAll('[data-start]').forEach(x => x.disabled = false); }
+  });
+}
 function renderMsgs(st) {
   const box = $('#msgs'), msgs = st.messages || [];
   const lv = st.live;
-  const sig = JSON.stringify([msgs.length, msgs.length && msgs[msgs.length - 1].text, lv && [lv.running, lv.text, lv.tools]]);
+  const pr = !(lv && lv.running) ? st.proposal : null;
+  const sig = JSON.stringify([msgs.length, msgs.length && msgs[msgs.length - 1].text, lv && [lv.running, lv.text, lv.tools], pr && pr.at]);
   const agent = (inner) => `<div class="msg agent"><div class="av ai">AI</div><div class="body">${inner}</div></div>`;
   if (sig !== S.msgSig) {
     S.msgSig = sig;
     let h = '';
     for (const m of msgs) {
-      if (m.role === 'user') h += `<div class="msg ${m.kind === 'comment' ? 'comment' : 'user'}">${esc(m.text)}</div>`;
+      if (m.role === 'user' && m.kind === 'start') h += `<div class="msg startmsg">▶ 시작했습니다 · 이제 끝까지 알아서 만듭니다</div>`;
+      else if (m.role === 'user') h += `<div class="msg ${m.kind === 'comment' ? 'comment' : 'user'}">${esc(m.text)}</div>`;
       else h += agent(`<div class="md">${md(m.text) || (m.error ? '' : '<span class="hint">(빈 답)</span>')}</div>${m.error ? `<div class="meta" style="color:var(--err)">${esc(m.error)}</div>` : ''}${(m.tools || []).length ? '<div class="tools">' + m.tools.map(t => `<span class="tool">${esc(t)}</span>`).join('') + '</div>' : ''}<div class="meta">${esc(m.model || '')}${m.seconds ? ' · ' + m.seconds + '초' : ''}</div>`);
     }
     if (lv && lv.running) h += agent(`<div class="md">${lv.text ? md(lv.text) : '<span class="typing"><i></i><i></i><i></i></span>'}</div>${lv.tools.length ? '<div class="tools">' + lv.tools.map(t => `<span class="tool ${t.state}">${esc(t.name)}</span>`).join('') + '</div>' : ''}<div class="meta" id="liveMeta"></div>`);
-    if (!h) h = `<div class="empty"><div class="em">💬</div>무엇이든 물어보세요.<div class="hint" style="margin-top:4px">지금 보고 있는 단계가 에이전트에게 함께 전달됩니다.</div></div>`;
+    if (pr) h += startCard(pr);
+    if (!h) h = `<div class="empty"><div class="em">🎬</div><b>말로 부탁하면 영상 끝까지 만들어 드립니다</b><div class="hint" style="margin-top:6px">예: “이 프로젝트 데모 영상 만들어 줘. 업로드부터 결과까지 40초 정도로.”<br>먼저 계획과 돈이 드는 단계가 있는지 알려 드리고, 시작을 누르면 끝까지 진행합니다.</div><button class="primary" id="askMake" style="margin-top:14px">이 프로젝트 영상 만들어 달라고 하기</button></div>`;
     const atBottom = box.scrollTop + box.clientHeight > box.scrollHeight - 80;
     box.innerHTML = h;
     if (atBottom || msgs.length !== S.lastMsgCount) box.scrollTop = box.scrollHeight;
+    bindStartCard();
+    const am = $('#askMake'); if (am) am.onclick = () => { $('#input').value = '이 프로젝트의 포트폴리오 데모 영상을 만들어 줘.'; grow(); $('#input').focus(); };
     S.lastMsgCount = msgs.length;
   }
-  const lm = $('#liveMeta'); if (lm && lv) lm.textContent = `${lv.model || lv.model_id || ''} · ${Math.round(Date.now() / 1000 - lv.started)}초째`;
+  const lm = $('#liveMeta'); if (lm && lv) lm.innerHTML = `<i class="pulse"></i><b>답하는 중</b><span>· ${esc(lv.model || lv.model_id || '')} · ${Math.round(Date.now() / 1000 - lv.started)}초째</span>`;
   $('#send').disabled = !!(lv && lv.running);
   $('#stop').style.display = lv && lv.running ? '' : 'none';
-  $('#chatinfo').textContent = lv && lv.running ? '답하는 중…' : '';
+  if (phone.matches && !$('#main').classList.contains('m-chat')) $('#chatBadge').classList.toggle('on', !!(lv && lv.running));
 }
 async function loadChat() {
   if (!S.project) return;
@@ -880,14 +1428,24 @@ function grow() { const t = $('#input'); t.style.height = 'auto'; t.style.height
 async function send() {
   const text = $('#input').value.trim();
   if (!text || !S.project) return;
-  try { await api(`/api/p/${S.project}/chat`, {json: {text, model: $('#model').value || null}}); $('#input').value = ''; grow(); S.msgSig = null; loadChat(); } catch (e) { fail(e); }
+  const at = S.at && S.view === 'polish' ? S.at : null;
+  try { await api(`/api/p/${S.project}/chat`, {json: {text, model: $('#model').value || null, ...(at ? {at: at.t, run: at.run} : {})}}); $('#input').value = ''; grow(); S.msgSig = null; loadChat(); } catch (e) { fail(e); }
 }
 $('#send').onclick = send;
 $('#input').addEventListener('input', grow);
 $('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
 $('#stop').onclick = () => S.project && api(`/api/p/${S.project}/chat/stop`, {json: {}}).catch(fail);
 $('#reset').onclick = async () => { if (S.project && confirm('대화를 처음부터 다시 시작할까요? (계획 파일은 그대로)')) { await api(`/api/p/${S.project}/chat/reset`, {json: {}}).catch(fail); S.msgSig = null; loadChat(); } };
-function openChat() { $('#main').classList.remove('nochat'); ls.set('stepcut-chat', 'open'); }
+const phone = matchMedia('(max-width:860px)');
+function pane(m) {
+  const main = $('#main');
+  main.classList.remove('m-list', 'm-stage', 'm-chat'); main.classList.add('m-' + m);
+  document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if (m === 'chat') { $('#chatBadge').classList.remove('on'); const box = $('#msgs'); box.scrollTop = box.scrollHeight; }
+}
+document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => pane(b.dataset.m));
+pane('list');
+function openChat() { if (phone.matches) pane('chat'); $('#main').classList.remove('nochat'); ls.set('stepcut-chat', 'open'); }
 $('#chatToggle').onclick = () => { const closed = $('#main').classList.toggle('nochat'); ls.set('stepcut-chat', closed ? 'closed' : 'open'); };
 if (ls.get('stepcut-chat') === 'closed') $('#main').classList.add('nochat');
 
@@ -926,7 +1484,7 @@ $('#npPick').onclick = async () => {
 $('#newDlg').addEventListener('close', async () => {
   if ($('#newDlg').returnValue !== 'ok') return;
   const name = $('#npName').value.trim(); if (!name) return;
-  try { const r = await api('/api/projects', {json: {name, repo: $('#npRepo').value.trim(), title: $('#npTitle').value.trim() || name}}); S.projSig = null; await loadProjects(); openProject(r.project); } catch (e) { fail(e); }
+  try { const r = await api('/api/projects', {json: {name, repo: $('#npRepo').value.trim(), title: $('#npTitle').value.trim() || name}}); S.projSig = null; await loadProjects(); await openProject(r.project); openChat(); $('#input').value = '이 프로젝트의 포트폴리오 데모 영상을 만들어 줘.'; grow(); $('#input').focus(); } catch (e) { fail(e); }
 });
 
 // ---------------------------------------------------------------- loop

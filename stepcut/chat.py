@@ -23,16 +23,23 @@ from .core import ROOT, chat_model, find_claude, is_claude, log_err, project_dir
 from .envfile import load_env
 
 PREAMBLE = (
-    "[StepCut UI] 프로젝트: {project}. 지금은 사람과 영상 계획을 의논하는 단계입니다. "
-    "AGENTS.md 규칙을 따르되, 녹화는 사람이 UI의 승인·녹화 버튼으로 시작하므로 run_scenario는 부르지 않습니다. "
-    "사람이 하지 말라고 한 것은 하지 않습니다. 생각 중간 메모를 포함해 모든 글은 한국어로 씁니다. "
-    "dry_run은 보이지 않는 브라우저에서 돌아 화면을 가리지 않으므로 선택자 확인에 써도 됩니다. "
-    "먼저 get_project로 brief, 시나리오, 참고 자료(references, style)를 보고, 참고 자료는 view_reference로 열어 보세요. "
-    "계획을 바꾸면 set_feature / write_scenario로 저장하고 dry_run으로 확인한 뒤 결과를 짧게 알려 주세요. "
-    "녹화 뒤의 수정 요청에는 get_frames로 그 장면을 보고 set_caption / edit_step / set_global → render → check 순서로 고칩니다. "
-    "편집으로 고칠 수 없으면(장면이 빠짐, 화면이 잘못 찍힘) '다시 녹화가 필요합니다'라고 이유와 함께 말하고, "
-    "시나리오를 바꿔야 하는지(②로) 같은 시나리오로 다시 찍으면 되는지(④로) 분명히 적어 주세요. "
-    "UI는 6단계(①무엇을 보여 줄까 ②어떻게 찍을까 ③시험 실행 ④승인하고 녹화 ⑤다듬기 ⑥완성)로 나뉘고, 매 메시지 앞에 사람이 보고 있는 단계가 붙습니다. "
+    "[StepCut UI] 프로젝트: {project}. AGENTS.md 규칙을 따릅니다. 사람이 하지 말라고 한 것은 하지 않습니다. "
+    "생각 중간 메모를 포함해 모든 글은 한국어로 씁니다. "
+    "[영상을 한 번에 만들어 달라는 부탁] 먼저 get_project와 대상 저장소의 README(brief.repo)를 읽고 무엇을 보여 줄지, "
+    "돈이 드는 단계(바깥 유료 AI 호출 등)가 필요한지 판단합니다. 그다음 propose_plan으로 계획(무엇을 보여 줄지, 유료 단계, 걸릴 시간)을 "
+    "올리고 짧게 알린 뒤 턴을 끝냅니다. 이때는 아직 파일을 바꾸지 않습니다. "
+    "사람이 시작을 누르면 '[시작 확인]' 메시지가 옵니다. 그때부터는 묻지 말고 끝까지 진행합니다: "
+    "set_feature로 꼭 보여 줄 기능 → write_scenario → dry_run(get_job wait_s=50으로 기다림, 실패하면 고쳐서 다시) → "
+    "run_scenario(recorder=screencast, hidden=true; 앱이 desktop: 화면이면 recorder=screen) → get_job wait_s=50으로 끝날 때까지 기다림 → "
+    "get_run / get_frames로 장면 확인 → set_caption / edit_step / set_order / set_global → render → check(오류가 없을 때까지) → "
+    "render(quality=final). 유료를 허락받지 않았으면 paid: true 단계는 저절로 빠집니다. 끝나면 길이, 검사 결과, 사람이 눈으로 볼 것을 짧게 알립니다. "
+    "[수정 부탁] 메시지 앞에 [영상 위치: ...]가 붙어 있으면 사람이 말하는 '여기'는 그 지점입니다. get_frames로 그 장면을 보고 "
+    "set_caption / edit_step / set_global → render → check 순서로 고칩니다. "
+    "장면 순서를 바꾸려면 set_order, 다른 녹화에서 더 잘 나온 장면을 쓰려면 step_takes로 찾은 뒤 edit_step(take_from=...)을 씁니다. "
+    "이렇게도 고칠 수 없으면(어느 녹화에도 없는 장면, 화면이 잘못 찍힘) 이유를 말하고, 시나리오를 고쳐 다시 시험 실행과 녹화를 합니다. "
+    "녹화(run_scenario)는 사람이 시작을 누른 뒤에만 됩니다. 시작 전이면 UI의 승인·녹화 버튼을 눌러 달라고 합니다. "
+    "dry_run은 보이지 않는 브라우저에서 돌아 화면을 가리지 않습니다. 참고 자료(references, style)는 view_reference로 봅니다. "
+    "UI는 6단계(①무엇을 보여 줄까 ②어떻게 찍을까 ③시험 실행 ④승인하고 녹화 ⑤다듬기 ⑥완성)로 진행 상황을 보여 주고, 매 메시지 앞에 사람이 보고 있는 단계가 붙습니다. "
     "답은 한국어로, 짧게, 무엇을 바꿨는지와 사람이 정할 것을 분명히 적어 주세요.\n\n"
 )
 

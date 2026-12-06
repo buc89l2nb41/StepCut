@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .. import core
 from ..chat import chat_for
-from ..core import DEMOS, RUNS, approval_state, project_dir, project_dirs, run_dir, run_id, slug, start_job
+from ..core import DEMOS, RUNS, approval_state, project_dir, project_dirs, run_dir, run_id, start_job
 
 STATIC = Path(__file__).parent / "static"
 TOKEN = secrets.token_urlsafe(24)
@@ -51,7 +51,7 @@ def projects():
     out = []
     for d in project_dirs():
         b = _yaml(d / "brief.yaml")
-        runs = sorted(RUNS.glob(f"{slug(b.get('project', d.name))}/*/events.jsonl"), reverse=True)
+        runs = core.project_run_events(d)
         from ..stages import stage
         try:
             sg = stage(d)
@@ -122,9 +122,8 @@ def project(project: str):
     steps = [{"id": s.get("id"), "do": s.get("do"), "caption": s.get("caption", ""), "feature": s.get("feature"),
               "paid": bool(s.get("paid")), "hold": s.get("hold")} for s in (scen or {}).get("steps", [])]
     b = yaml.safe_load(brief_t) if brief_t else {}
-    pname = slug((b or {}).get("project", d.name))
     runs = []
-    for ev in sorted(RUNS.glob(f"{pname}/*/events.jsonl"), key=lambda p: p.parent.name, reverse=True):
+    for ev in core.project_run_events(d):
         r = ev.parent
         s = _yaml(r / "summary.json") if (r / "summary.json").exists() else {}
         out = r / "out"
@@ -182,7 +181,31 @@ def ref_file(project: str, file: str):
 # ------------------------------------------------------------------ chat
 @app.get("/api/p/{project}/chat")
 def chat_state(project: str):
-    return chat_for(project_dir(project).name).state()
+    d = project_dir(project)
+    st = chat_for(d.name).state()
+    prop, grant = core.proposal(d), core.auto_grant(d)
+    # the start card stays until the human presses start after this plan was made
+    st["proposal"] = prop if prop and not (grant and grant["at"] >= prop["at"]) else None
+    st["auto"] = grant
+    return st
+
+
+@app.post("/api/p/{project}/start")
+def auto_start(project: str, allow_paid: bool = Body(False), model: str | None = Body(None),
+               x_stepcut_token: str | None = Header(None)):
+    """Human-only: start the agent's plan; it then records and finishes on its own."""
+    _human(x_stepcut_token)
+    d = project_dir(project)
+    prop = core.proposal(d)
+    if not prop:
+        raise HTTPException(400, "no plan to start yet")
+    core.grant_auto(d, allow_paid)
+    paid = prop.get("paid") or []
+    note = ("유료 단계도 허락합니다." if allow_paid else "유료 단계는 빼고 진행합니다.") if paid else "유료 단계는 없습니다."
+    msg = (f"[시작 확인] 사람이 계획을 확인하고 시작을 눌렀습니다. {note} "
+           "이제 묻지 말고 끝까지 진행해 주세요: 기능 정리 → 시나리오 → 시험 실행 → 녹화(run_scenario, hidden) → 확인·수정 → "
+           "render → check → 최종 렌더. 끝나면 결과를 짧게 알려 주세요.")
+    return chat_for(d.name).send(msg, kind="start", model=model or None, context=_stage_label(project))
 
 
 @app.get("/api/models")
@@ -203,9 +226,16 @@ def models():
 
 @app.post("/api/p/{project}/chat")
 def chat_send(project: str, text: str = Body(...), model: str | None = Body(None),
+              at: float | None = Body(None), run: str | None = Body(None),
               x_stepcut_token: str | None = Header(None)):
+    """at/run: where the human's player stood, so "here" in the message means that moment."""
     _human(x_stepcut_token)
-    return chat_for(project_dir(project).name).send(text, model=model or None, context=_stage_label(project))
+    ctx = _stage_label(project)
+    if at is not None and run:
+        run_dir(run)
+        ctx = (ctx + "] [" if ctx else "") + (f"영상 위치: run `{run}`, 최종 영상 {at:.1f}초 지점. "
+                                              f"get_frames(run=\"{run}\", at=[{at:.2f}])로 볼 수 있습니다")
+    return chat_for(project_dir(project).name).send(text, model=model or None, context=ctx)
 
 
 def _stage_label(project: str) -> str | None:
@@ -320,8 +350,145 @@ def run_info(run: str):
     info = get_run(run)
     out = run_dir(run) / "out"
     info["videos"] = {k: f"/api/runs/{run}/media/out/{k}.mp4" for k in ("final", "preview") if (out / f"{k}.mp4").exists()}
-    info["check"] = check(run) if info["videos"] else None
+    info["check"] = check(run)  # the plan is enough: the live editor needs no render
     return info
+
+
+def _live_plan(run: str) -> tuple[dict, dict]:
+    from ..edit import load_run, plan, probe
+    r = load_run(run_dir(run))
+    info = probe(r["video"])
+    return plan(r, info), info
+
+
+@app.get("/api/runs/{run:path}/plan")
+def live_plan(run: str):
+    """The edit plan in seconds, for the page to play the recording with the edit laid on top
+    (no render): pieces in video order, captions, zooms, mosaics, cards."""
+    pl, info = _live_plan(run)
+    fps = float(info["fps"])
+    srcs = pl["sources"]
+    segs = [{"src": sg.get("src", 0), "in": sg["src_in"] / srcs[sg.get("src", 0)]["fps"],
+             "out": sg["src_out"] / srcs[sg.get("src", 0)]["fps"], "speed": sg["speed"],
+             "at": sg["out_in"] / fps, "dur": sg["out_dur"] / fps} for sg in pl["segments"]]
+    g = pl["global"]
+    from ..mcp_server import get_run
+    from ..render import card_html
+    steps = get_run(run)["steps"]
+    style = g.get("style", "")
+    band = int(g["subtitles"].get("band", round(info["width"] * 88 / 1920))) if style == "band" else 0
+    cards = {}
+    for kind in ("intro", "outro"):
+        if pl[kind]:
+            page, (vw, vh) = card_html(pl[kind], (info["width"], info["height"] + band), style)
+            cards[kind] = {"html": page, "w": vw, "h": vh, "fade": style == "band"}
+    return {
+        "w": info["width"], "h": info["height"], "fps": fps,
+        "sources": [f"/api/runs/{run}/source/{k}" for k in range(len(srcs))],
+        "segments": segs, "main": pl["main_seconds"], "intro": pl["intro"], "outro": pl["outro"],
+        "intro_s": pl["intro_seconds"], "total": pl["final_seconds"],
+        "captions": [{"a": c["start"] / fps, "b": c["end"] / fps, "text": c["text"], "step": c["step"],
+                      "pos": c.get("pos")} for c in pl["captions"]],
+        "zooms": [{"a": z["a"], "b": z["b"], "scale": z["scale"], "cut": bool(z.get("cut")),
+                   "points": [{"t": pt["t"], "x": pt["x"], "y": pt["y"]} for pt in z["points"]]} for z in pl["zoom_groups"]],
+        "mosaics": pl["mosaics"], "style": g.get("style", ""), "subtitles": g["subtitles"],
+        "steps": [{"id": st["id"], "caption": st["caption"], "output": st["output"], "from": st["from"],
+                   "override": st["override"] or {}, "feature": st["feature"], "ok": st["ok"],
+                   "source": st["source"]} for st in steps],
+        "order": pl["order"], "band": band, "cards": cards,
+    }
+
+
+@app.get("/api/runs/{run:path}/source/{k}")
+def source_video(run: str, k: int):
+    """Footage the plan plays from: this recording (0) or one that lends steps."""
+    pl, _ = _live_plan(run)
+    if not 0 <= k < len(pl["sources"]):
+        raise HTTPException(404)
+    p = Path(pl["sources"][k]["video"]).resolve()
+    if RUNS.resolve() not in p.parents or not p.is_file():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="video/mp4")
+
+
+@app.post("/api/runs/{run:path}/edit")
+def direct_edit(run: str, op: str = Body(...), step: str | None = Body(None), text: str | None = Body(None),
+                pos: list[float] | None = Body(None), trim_head: float | None = Body(None),
+                trim_tail: float | None = Body(None), drop: bool | None = Body(None),
+                order: list[str] | None = Body(None), x_stepcut_token: str | None = Header(None)):
+    """Edits the human makes by hand in the editor (same history and undo as the agent's edits).
+    op: caption (text) | caption_pos (pos, [] = default; step omitted = every caption) | trim | drop | order.
+    Answers with a fresh check, so the step bar knows the edit was checked."""
+    _human(x_stepcut_token)
+    from ..mcp_server import check, edit_step, set_caption, set_order
+    if op == "caption" and step is not None and text is not None:
+        res = set_caption(run, step, text.strip())
+    elif op == "caption_pos" and pos is not None:
+        if step:
+            res = edit_step(run, step, caption_pos=pos)
+        else:  # every caption: a global position, and the per-caption ones are cleared (one undo step)
+            from ..mcp_server import _edit_change
+            gpos = [round(float(v), 4) for v in pos[:2]] if pos else None
+
+            def every(data):
+                for o in (data.get("steps") or {}).values():
+                    if isinstance(o, dict):
+                        o.pop("caption_pos", None)
+                data["global"].setdefault("subtitles", {})["pos"] = gpos
+                return f"every caption at {gpos}" if gpos else "captions back to the default place"
+            res = _edit_change(run, "caption_pos_all", {"pos": gpos}, every)
+    elif op == "trim" and step:
+        res = edit_step(run, step, trim_head=None if trim_head is None else max(0.0, round(trim_head, 2)),
+                        trim_tail=None if trim_tail is None else max(0.0, round(trim_tail, 2)))
+    elif op == "drop" and step and drop is not None:
+        res = edit_step(run, step, drop=drop)
+    elif op == "order" and order is not None:
+        res = set_order(run, order)
+    else:
+        raise HTTPException(400, f"bad edit {op}")
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "edit failed"))
+    return {"ok": True, "changed": res.get("changed"), "check": check(run)}
+
+
+@app.post("/api/runs/{run:path}/undo")
+def undo_edit(run: str, x_stepcut_token: str | None = Header(None)):
+    _human(x_stepcut_token)
+    from ..mcp_server import check, undo
+    res = undo(run)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "nothing to undo"))
+    return {"ok": True, "undone": res.get("undone"), "check": check(run)}
+
+
+@app.get("/api/runs/{run:path}/takes/{step}")
+def takes(run: str, step: str):
+    """Other recordings that have this step (to reuse a better take without re-recording)."""
+    from ..mcp_server import step_takes
+    return {"takes": step_takes(run, step)}
+
+
+@app.post("/api/runs/{run:path}/scene")
+def scene(run: str, step: str = Body(...), move: int | None = Body(None), take_from: str | None = Body(None),
+          x_stepcut_token: str | None = Header(None)):
+    """Scene edits from the scene list: move one place up/down, or take its footage from another take."""
+    _human(x_stepcut_token)
+    from ..mcp_server import check, edit_step, get_run, set_order
+    if move:
+        order = [s["id"] for s in get_run(run)["steps"]]  # already in video order
+        if step not in order:
+            raise HTTPException(404, f"unknown step {step}")
+        i = order.index(step)
+        j = max(0, min(len(order) - 1, i + (1 if move > 0 else -1)))
+        order.insert(j, order.pop(i))
+        res = set_order(run, order)
+    elif take_from is not None:
+        res = edit_step(run, step, take_from=take_from)
+    else:
+        raise HTTPException(400, "give move or take_from")
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "edit failed"))
+    return {**res, "check": check(run)}
 
 
 @app.post("/api/runs/{run:path}/render")
@@ -330,17 +497,6 @@ def render(run: str, quality: str = Body("preview", embed=True), x_stepcut_token
     from ..render import render as do_render
     d = run_dir(run)
     return start_job("render", lambda log: do_render(d, "final" if quality == "final" else "preview", log=log))
-
-
-@app.post("/api/runs/{run:path}/comment")
-def comment(run: str, t: float = Body(...), text: str = Body(...), project: str = Body(...),
-            model: str | None = Body(None), x_stepcut_token: str | None = Header(None)):
-    _human(x_stepcut_token)
-    run_dir(run)
-    msg = (f"[영상 코멘트] run `{run}`, 최종 영상 {t:.1f}초 지점: {text}\n"
-           f"get_frames(run=\"{run}\", at=[{t:.2f}])로 그 장면을 보고, 고칠 수 있으면 고친 뒤 render와 check까지 해 주세요.")
-    return chat_for(project_dir(project).name).send(msg, kind="comment", model=model or None,
-                                                    context=_stage_label(project))
 
 
 @app.post("/api/runs/{run:path}/upload_kit")

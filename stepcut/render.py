@@ -32,23 +32,14 @@ p{position:absolute;left:10.5%%;top:56.5%%;margin:0;font-size:%(s)dpx;line-heigh
 </style></head><body><h1>%(title)s</h1><p>%(sub)s</p><div class="bar"></div></body></html>"""
 
 
-def render_card(kind: str, spec: dict, out: Path, size: tuple[int, int] = (1920, 1080), style: str = "") -> Path:
-    from playwright.sync_api import sync_playwright
+def card_html(spec: dict, size: tuple[int, int] = (1920, 1080), style: str = "") -> tuple[str, tuple[int, int]]:
+    """The intro/outro card as a page, and the viewport it is drawn at (the live editor shows the same page)."""
     if style == "band":
         w, h = size
         sub = spec.get("subtitle") or next(iter(spec.get("lines") or []), "")
-        page_html = BAND_CARD_HTML % {"w": w, "h": h, "t": round(h * .12), "s": round(h * .042), "b": round(h * .15),
-                                      "bh": max(4, round(h * .006)), "title": html.escape(spec.get("title", "")),
-                                      "sub": html.escape(sub)}
-        with sync_playwright() as pw:
-            from .web import browser_channel
-            b = pw.chromium.launch(**browser_channel(pw))
-            pg = b.new_page(viewport={"width": w, "height": h})
-            pg.set_content(page_html)
-            pg.wait_for_timeout(150)
-            pg.screenshot(path=str(out))
-            b.close()
-        return out
+        return BAND_CARD_HTML % {"w": w, "h": h, "t": round(h * .12), "s": round(h * .042), "b": round(h * .15),
+                                 "bh": max(4, round(h * .006)), "title": html.escape(spec.get("title", "")),
+                                 "sub": html.escape(sub)}, (w, h)
     parts = []
     if spec.get("kicker"):
         parts.append(f'<div class="kicker">{html.escape(spec["kicker"])}</div>')
@@ -57,11 +48,17 @@ def render_card(kind: str, spec: dict, out: Path, size: tuple[int, int] = (1920,
         parts.append(f'<p>{html.escape(spec["subtitle"])}</p>')
     for line in spec.get("lines", []) or []:
         parts.append(f'<div class="line">{html.escape(line)}</div>')
+    return CARD_HTML % "".join(parts), (1920, 1080)
+
+
+def render_card(kind: str, spec: dict, out: Path, size: tuple[int, int] = (1920, 1080), style: str = "") -> Path:
+    from playwright.sync_api import sync_playwright
+    page_html, (vw, vh) = card_html(spec, size, style)
     with sync_playwright() as pw:
         from .web import browser_channel
         b = pw.chromium.launch(**browser_channel(pw))
-        pg = b.new_page(viewport={"width": 1920, "height": 1080})
-        pg.set_content(CARD_HTML % "".join(parts))
+        pg = b.new_page(viewport={"width": vw, "height": vh})
+        pg.set_content(page_html)
         pg.wait_for_timeout(150)
         pg.screenshot(path=str(out))
         b.close()
@@ -92,6 +89,7 @@ Style: Default,{sub.get('font', 'Malgun Gothic')},{sub.get('size', 46)},&H00FFFF
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = [f"Dialogue: 0,{_ass_time(float(c['start'] * frame))},{_ass_time(float(c['end'] * frame))},Default,,0,0,0,,"
+             + (f"{{\\an2\\pos({c['pos'][0] * w:.0f},{c['pos'][1] * h:.0f})}}" if c.get("pos") else "")
              + c["text"].replace("\n", "\\N") for c in captions]
     path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8-sig")
 
@@ -193,11 +191,21 @@ def render(run_dir: Path, quality: str = "preview", log=print) -> dict:
     out_dir.mkdir(exist_ok=True)
     g = pl["global"]
 
-    inputs = ["-i", str(run["video"])]
+    srcs = pl["sources"]  # this recording first, then recordings that lend steps (steps.<id>.from)
+    inputs = [x for src in srcs for x in ("-i", src["video"])]
     graph = []
     labels = []
     for i, s in enumerate(pl["segments"]):
-        graph.append(f"[0:v]trim=start_frame={s['src_in']}:end_frame={s['src_out']},setpts=(PTS-STARTPTS)/{s['speed']}[s{i}]")
+        k = s.get("src", 0)
+        fit = ""
+        if len(srcs) > 1:  # pieces of different recordings: same size, shape and frame rate before concat
+            fit = ","
+            if (srcs[k]["width"], srcs[k]["height"]) != (w, h):
+                fit += (f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
+                        f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x0d1117,")
+            fit += f"fps={fps_s},setsar=1"
+        graph.append(f"[{k}:v]trim=start_frame={s['src_in']}:end_frame={s['src_out']},"
+                     f"setpts=(PTS-STARTPTS)/{s['speed']}{fit}[s{i}]")
         labels.append(f"[s{i}]")
     graph.append(f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,fps={fps_s},format=yuv420p[cat]")
     graph += mosaic_graph("cat", pl.get("mosaics") or [], "mos")
@@ -220,7 +228,7 @@ def render(run_dir: Path, quality: str = "preview", log=print) -> dict:
     main += f",fade=t=in:st=0:d=0.3,fade=t=out:st={_f(max(0, main_s - 0.3))}:d=0.3,setsar=1[main]"
     graph.append(main)
     order = []
-    n = 1
+    n = len(srcs)
     for kind in ("intro", "outro"):
         spec = pl[kind]
         if not spec:
@@ -302,9 +310,15 @@ def check(run_dir: Path, video: Path | None = None) -> dict:
         if s.get("drift_s") is not None and abs(s["drift_s"]) * float(info["fps"]) > 4:
             warnings.append(f"clock drift {s['drift_s'] * 1000:.0f} ms between start and end markers")
 
-    failed = [st["id"] for st in run["log"]["steps"] if not st.get("ok", True)]
+    # a failed step counts unless it is dropped or its footage comes from a take where it worked
+    over = run["edit"].get("steps") or {}
+    failed = list(pl["failed_shown"])
+    failed += [st["id"] for st in run["log"]["steps"] if not st.get("ok", True) and st["id"] not in pl["step_out"]
+               and not (over.get(st["id"]) or {}).get("drop") and st["id"] not in pl["taken_from"]]
     if failed:
         errors.append(f"failed steps: {failed}")
+    for sid, ref in pl["taken_from"].items():
+        notes.append(f"step '{sid}' uses footage from {ref}")
     if run["log"].get("skipped_paid"):
         notes.append(f"paid steps skipped: {run['log']['skipped_paid']}")
 
@@ -327,6 +341,10 @@ def check(run_dir: Path, video: Path | None = None) -> dict:
 
     out_dir = run["dir"] / "out"
     video = video or next((p for p in (out_dir / "final.mp4", out_dir / "preview.mp4") if p.exists()), None)
+    edited = max((run["dir"] / n).stat().st_mtime for n in ("edit.yaml", "log.json") if (run["dir"] / n).exists())
+    if video and video.stat().st_mtime < edited:  # the edit changed after that video: judge the plan only
+        notes.append("black/frozen frame check waits for the final video (edit changed since the last render)")
+        video = None
     if video:
         res = subprocess.run([FFMPEG, "-hide_banner", "-i", str(video), "-vf",
                               "blackdetect=d=0.5:pix_th=0.05,freezedetect=n=0.002:d=6", "-an", "-f", "null", "-"],
@@ -339,7 +357,7 @@ def check(run_dir: Path, video: Path | None = None) -> dict:
         notes.append("no render yet: black/frozen frame check skipped")
     res = {"ok": not errors, "errors": errors, "warnings": warnings, "notes": notes,
            "final_seconds": pl["final_seconds"], "coverage": coverage, "checked_video": str(video) if video else None}
-    if video:  # remembered for the step bar: "checked after the last edit?"
+    if True:  # remembered for the step bar: "checked after the last edit?" (the plan is enough)
         import json
         import time
         out_dir.mkdir(exist_ok=True)
@@ -364,10 +382,15 @@ def frames(run_dir: Path, at: list[float] | None = None, step: str | None = None
             a, b = pl["step_out"][step]
             at = [shift + a / fps + 0.15, shift + (a + b) / 2 / fps, shift + b / fps - 0.15]
     else:
-        src = run["video"]
+        src, log, off = run["video"], run["log"], pl["offset_s"]
+        ref = ((run["edit"].get("steps") or {}).get(step) or {}).get("from") if step else None
+        if ref:  # this step's footage comes from another recording
+            from .edit import borrowed_run, get_sync
+            other = load_run(borrowed_run(run["dir"], ref))
+            src, log = other["video"], other["log"]
+            off = float(get_sync(other, probe(other["video"])).get("offset_s") or 0)
         if step:
-            st = next(s for s in run["log"]["steps"] if s["id"] == step)
-            off = pl["offset_s"]
+            st = next(s for s in log["steps"] if s["id"] == step)
             at = [st["t_start"] + off + 0.1, (st["t_start"] + st["t_end"]) / 2 + off, st["t_end"] + off - 0.1]
     if not at:
         raise ValueError("give at=[seconds] or step")
